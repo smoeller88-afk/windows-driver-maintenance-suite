@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Plattformneutrale Fachlogik: INF-Parser, Hardware-ID-Abgleich, Treiberanalyse,
+       Quellen-Parser, Downloads, Protokollierung. Wird unter Linux und Windows getestet. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>DriverSuite.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\pci.ids.gz" LogicalName="DriverSuite.Core.pci.ids.gz" />
+    <EmbeddedResource Include="Resources\usb.ids.gz" LogicalName="DriverSuite.Core.usb.ids.gz" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DriverSuite.Core.Tests" />
+  </ItemGroup>
+</Project>

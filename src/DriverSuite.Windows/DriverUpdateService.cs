@@ -1,0 +1,242 @@
+using System.Net;
+using System.Runtime.Versioning;
+using DriverSuite.Core.Analysis;
+using DriverSuite.Core.Download;
+using DriverSuite.Core.Install;
+using DriverSuite.Core.Logging;
+using DriverSuite.Core.Matching;
+using DriverSuite.Core.Models;
+using DriverSuite.Core.Net;
+using DriverSuite.Core.Settings;
+using DriverSuite.Core.Sources;
+using DriverSuite.Windows.Drivers;
+using DriverSuite.Windows.Elevation;
+using DriverSuite.Windows.Hardware;
+using DriverSuite.Windows.Platform;
+using DriverSuite.Windows.Security;
+using DriverSuite.Windows.Sources;
+
+namespace DriverSuite.Windows;
+
+public sealed record ScanResult(SystemInfo System, IReadOnlyList<DeviceInfo> Devices, TimeSpan Duration);
+
+public sealed record AnalysisResult(
+    IReadOnlyList<DeviceAnalysis> Analyses,
+    IReadOnlyList<SourceSearchResult> Sources,
+    ConnectivityState Connectivity);
+
+public sealed record PreparedInstall(DeviceAnalysis Analysis, InstallTask? Task, string Message);
+
+/// <summary>
+/// Ablaufsteuerung der Treiberverwaltung für Oberfläche und Kommandozeile:
+/// Scan → Quellen abfragen → Analyse → Vorbereiten (Download, Entpacken, Bestätigen, Signatur) → Installieren.
+/// </summary>
+[SupportedOSPlatform("windows")]
+public sealed class DriverUpdateService : IDisposable
+{
+    private readonly AppPaths _paths;
+    private readonly AppLog _log;
+    private readonly HttpClient _http;
+    private readonly SetupApiDeviceEnumerator _enumerator = new();
+
+    public AppSettings Settings { get; set; }
+    public AppLog Log => _log;
+    public AppPaths Paths => _paths;
+
+    public DriverUpdateService(AppPaths paths, AppSettings settings, AppLog log)
+    {
+        _paths = paths;
+        Settings = settings;
+        _log = log;
+        var handler = new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.All,
+            ConnectTimeout = TimeSpan.FromSeconds(15),
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        };
+        _http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("DriverSuite/0.1 (Windows)");
+    }
+
+    public Task<ScanResult> ScanAsync(CancellationToken ct) => Task.Run(() =>
+    {
+        var sw = global::System.Diagnostics.Stopwatch.StartNew();
+        _log.Info(LogCategory.SystemAnalysis, "Systemanalyse gestartet.");
+        var sys = WmiSystemInfoProvider.Read();
+        ct.ThrowIfCancellationRequested();
+        var devices = _enumerator.Enumerate(includeNotPresent: false);
+        _log.Info(LogCategory.Hardware, $"{devices.Count} Geräte erkannt. System: {sys.Manufacturer} {sys.Model}, {sys.Os.FriendlyName}");
+        foreach (var d in devices.Where(d => d.ProblemCode != 0))
+            _log.Warn(LogCategory.Hardware, $"Gerät mit Problem: {d.DisplayName} – {Core.Hardware.DeviceProblemCodes.Describe(d.ProblemCode)}", d.InstanceId, (int)d.ProblemCode);
+        return new ScanResult(sys, devices, sw.Elapsed);
+    }, ct);
+
+    public async Task<ConnectivityState> CheckConnectivityAsync(CancellationToken ct) =>
+        await new ConnectivityChecker(_http).CheckAsync(TimeSpan.FromSeconds(6), ct).ConfigureAwait(false);
+
+    public IReadOnlyList<IDriverSource> BuildSources()
+    {
+        var list = new List<IDriverSource>();
+        if (Settings.UseWindowsUpdate) list.Add(new WindowsUpdateDriverSource());
+        if (Settings.UseMicrosoftUpdateCatalog) list.Add(new MicrosoftUpdateCatalogSource(_http, Settings.MaxCatalogQueries));
+        if (Settings.UseLocalRepositories)
+            foreach (var f in Settings.LocalRepositoryFolders.Where(Directory.Exists))
+                list.Add(new LocalRepositorySource(f));
+        return list;
+    }
+
+    public async Task<AnalysisResult> AnalyzeAsync(ScanResult scan, IProgress<string>? status, CancellationToken ct)
+    {
+        var connectivity = await CheckConnectivityAsync(ct).ConfigureAwait(false);
+        _log.Info(LogCategory.DriverSearch, connectivity == ConnectivityState.Internet
+            ? "Internetverbindung vorhanden – Online-Quellen werden abgefragt."
+            : "Keine Internetverbindung – nur lokale Quellen werden verwendet.");
+        var ctx = new DriverSearchContext { Devices = scan.Devices, System = scan.System, Status = status };
+        var sources = await DriverSourceAggregator.SearchAllAsync(BuildSources(), ctx, connectivity == ConnectivityState.Internet, TimeSpan.FromMinutes(6), ct).ConfigureAwait(false);
+        foreach (var s in sources)
+            _log.Write(s.Error is null ? LogLevel.Info : LogLevel.Warning, LogCategory.Source,
+                $"{s.SourceName}: {s.Candidates.Count} Treffer in {s.Duration.TotalSeconds:0.0} s{(s.Error is null ? "" : " – " + s.Error)}");
+        var analyses = DriverAnalyzer.Analyze(scan.Devices, sources.SelectMany(s => s.Candidates));
+        foreach (var a in analyses.Where(a => a.NeedsAttention))
+            _log.Info(LogCategory.DriverSearch, $"{a.Device.DisplayName}: {DriverAnalyzer.StatusDisplayName(a.Status)}" +
+                (a.Recommended is { } r ? $" → {r.Title} {r.Version} ({r.SourceName})" : ""), a.AutoInstallBlockedReason);
+        return new AnalysisResult(analyses, sources, connectivity);
+    }
+
+    /// <summary>
+    /// Bereitet die Installation vor: lädt Katalogpakete (mit Prüfsumme) herunter, prüft die Authenticode-Signatur,
+    /// entpackt, bestätigt die Hardware-ID-Zuordnung über die INF und prüft die Paketsignatur.
+    /// </summary>
+    public async Task<IReadOnlyList<PreparedInstall>> PrepareAsync(IEnumerable<(DeviceAnalysis Analysis, DriverCandidate Candidate)> selection,
+        OsInfo os, IProgress<InstallProgressMessage>? progress, CancellationToken ct)
+    {
+        var prepared = new List<PreparedInstall>();
+        var catalog = new MicrosoftUpdateCatalogSource(_http);
+        var downloader = new DownloadManager(_http);
+        var items = selection.ToList();
+        for (var i = 0; i < items.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var (a, c) = items[i];
+            var device = a.Device;
+            progress?.Report(new(device.InstanceId, "prepare", $"Bereite vor: {device.DisplayName}", (double)i / items.Count));
+            try
+            {
+                if (c.IsFirmware)
+                {
+                    prepared.Add(new(a, null, "Firmware-/BIOS-Updates werden in dieser Version nicht über die Treiberverwaltung installiert."));
+                    continue;
+                }
+                switch (c.Source)
+                {
+                    case DriverSourceKind.WindowsUpdate:
+                        prepared.Add(new(a, NewTask(a, c, null), "Bereit (Windows Update)."));
+                        break;
+
+                    case DriverSourceKind.LocalRepository:
+                    {
+                        var sig = SignatureVerifier.VerifyDriverPackage(c.LocalInfPath!, os);
+                        _log.Write(sig.Valid ? LogLevel.Info : LogLevel.Error, LogCategory.Signature, $"{c.LocalInfPath}: {sig.Message}", sig.Signer, sig.ErrorCode);
+                        c.Signature = sig.State; c.SignerName = sig.Signer;
+                        prepared.Add(sig.Valid ? new(a, NewTask(a, c, c.LocalInfPath), "Bereit – " + sig.Message) : new(a, null, "Abgelehnt – " + sig.Message));
+                        break;
+                    }
+
+                    case DriverSourceKind.MicrosoftUpdateCatalog:
+                    {
+                        var files = await catalog.GetDownloadFilesAsync(c.UpdateId!, ct).ConfigureAwait(false);
+                        var file = files.FirstOrDefault();
+                        if (file is null) { prepared.Add(new(a, null, "Keine Downloaddatei im Katalog gefunden.")); break; }
+                        var folder = Path.Combine(_paths.Downloads, c.UpdateId!);
+                        var target = Path.Combine(folder, Path.GetFileName(file.FileName));
+                        _log.Info(LogCategory.Download, $"Download: {file.Url}");
+                        var dl = await downloader.DownloadAsync(new DownloadRequest(new Uri(file.Url), target, file.Sha256Base64, file.Sha1Base64, c.SizeBytes),
+                            new Progress<DownloadProgress>(p => progress?.Report(new(device.InstanceId, "download", $"Download {p.BytesReceived / 1024:N0} KB", p.Fraction))), ct).ConfigureAwait(false);
+                        if (!dl.Success) { _log.Error(LogCategory.Download, $"Download fehlgeschlagen: {dl.Error}", file.Url); prepared.Add(new(a, null, "Download fehlgeschlagen: " + dl.Error)); break; }
+                        _log.Info(LogCategory.Download, $"Download abgeschlossen, SHA-256 bestätigt ({dl.Attempts} Versuch(e)).", target);
+
+                        var cabSig = SignatureVerifier.VerifyFile(target);
+                        _log.Write(cabSig.Valid ? LogLevel.Info : LogLevel.Error, LogCategory.Signature, $"Download-Signatur: {cabSig.Message}", cabSig.Signer, cabSig.ErrorCode);
+                        if (!cabSig.Valid) { prepared.Add(new(a, null, "Abgelehnt – Download nicht gültig signiert: " + cabSig.Message)); break; }
+
+                        var extractDir = Path.Combine(folder, "entpackt");
+                        if (Directory.Exists(extractDir)) Directory.Delete(extractDir, true);
+                        var (xok, xmsg) = await CabExtractor.ExtractAsync(target, extractDir, ct).ConfigureAwait(false);
+                        if (!xok) { prepared.Add(new(a, null, xmsg)); break; }
+
+                        var confirm = PackageConfirmer.Confirm(device, os, extractDir);
+                        _log.Write(confirm.Confirmed ? LogLevel.Info : LogLevel.Warning, LogCategory.DriverSearch, $"{device.DisplayName}: {confirm.Message}");
+                        if (!confirm.Confirmed) { prepared.Add(new(a, null, confirm.Message)); break; }
+
+                        var pkgSig = SignatureVerifier.VerifyDriverPackage(confirm.InfPath!, os);
+                        _log.Write(pkgSig.Valid ? LogLevel.Info : LogLevel.Error, LogCategory.Signature, $"Paketsignatur: {pkgSig.Message}", pkgSig.Signer, pkgSig.ErrorCode);
+                        if (!pkgSig.Valid) { prepared.Add(new(a, null, "Abgelehnt – " + pkgSig.Message)); break; }
+
+                        // Nach Bestätigung die echten INF-Daten übernehmen und Downgrade erneut ausschließen
+                        c.LocalInfPath = confirm.InfPath; c.MatchedId = confirm.Match!.MatchedDeviceId; c.MatchKind = confirm.Match.Kind;
+                        var installed = Core.Versioning.DriverVersion.ParseOrNull(device.Driver?.Version);
+                        if (confirm.Package!.Version is { } pv && installed is { } iv && pv <= iv && device.ProblemCode == 0)
+                        {
+                            prepared.Add(new(a, null, $"Paketversion {pv} ist nicht neuer als die installierte Version {iv} – übersprungen."));
+                            break;
+                        }
+                        if (confirm.Match.Kind == MatchKind.CompatibleId && !a.Status.Equals(DriverStatus.Missing))
+                        {
+                            prepared.Add(new(a, null, "Paket passt nur über eine generische ID – nicht installiert."));
+                            break;
+                        }
+                        prepared.Add(new(a, NewTask(a, c, confirm.InfPath, confirm.Package.Version?.ToString(), confirm.Package.Date), $"Bereit – {pkgSig.Message}"));
+                        break;
+                    }
+
+                    default:
+                        prepared.Add(new(a, null, "Quelle wird für die Installation nicht unterstützt."));
+                        break;
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                _log.Error(LogCategory.Download, $"Vorbereitung fehlgeschlagen: {device.DisplayName}", ex.ToString());
+                prepared.Add(new(a, null, "Fehler: " + ex.Message));
+            }
+        }
+        return prepared;
+    }
+
+    private InstallTask NewTask(DeviceAnalysis a, DriverCandidate c, string? infPath, string? version = null, DateTime? date = null) => new()
+    {
+        TaskId = Guid.NewGuid().ToString("N"),
+        DeviceInstanceId = a.Device.InstanceId,
+        DeviceName = a.Device.DisplayName,
+        Source = c.Source,
+        Title = c.Title,
+        Version = version ?? c.Version?.ToString(),
+        Date = date ?? c.Date,
+        Provider = c.Provider,
+        MatchedId = c.MatchedId,
+        InfPath = infPath,
+        UpdateId = c.Source == DriverSourceKind.WindowsUpdate ? c.UpdateId : null,
+        OldVersion = a.Device.Driver?.Version,
+        OldDate = a.Device.Driver?.Date,
+        OldInf = a.Device.Driver?.InfName,
+        BackupCurrentDriver = Settings.BackupDriverBeforeUpdate,
+    };
+
+    public Task<InstallJobResult> InstallAsync(IReadOnlyList<InstallTask> tasks, OsInfo os, IProgress<InstallProgressMessage>? progress, CancellationToken ct)
+    {
+        var job = new InstallJob
+        {
+            JobId = DateTime.Now.ToString("yyyyMMdd_HHmmss") + "_" + Guid.NewGuid().ToString("N")[..6],
+            Tasks = tasks.ToList(),
+            CreateRestorePoint = Settings.CreateRestorePointBeforeInstall,
+            BackupFolder = Settings.BackupFolder ?? _paths.Backups,
+            LogFolder = _paths.Logs,
+            HistoryFile = _paths.HistoryFile,
+        };
+        _log.Info(LogCategory.Installation, $"Installationsauftrag {job.JobId} mit {tasks.Count} Treiber(n).");
+        var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Programmpfad unbekannt.");
+        return ElevatedAgent.RunJobAsync(job, _paths.Jobs, exe, _log, os, progress, ct);
+    }
+
+    public void Dispose() => _http.Dispose();
+}

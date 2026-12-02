@@ -1,0 +1,39 @@
+; Testpaket nach dem Aufbau echter Netzwerk-INFs (keine Originaldatei)
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Net
+ClassGUID   = {4d36e972-e325-11ce-bfc1-08002be10318}
+Provider    = %Intel%
+CatalogFile.NTamd64 = netdemo.cat
+DriverVer   = 03/14/2025,2.1.5.10   ; Datum, Version
+PnpLockdown = 1
+
+[Manufacturer]
+%Intel%     = Intel, NTamd64.10.0...19041, NTamd64.10.0...26100
+
+[Intel.NTamd64.10.0...19041]
+; Windows 10 (2004 und neuer)
+%DevDesc_Generic% = Install.W10, PCI\VEN_8086&DEV_15F3
+%DevDesc_Asus%    = Install.W10, \
+                    PCI\VEN_8086&DEV_15F3&SUBSYS_86721043
+
+[Intel.NTamd64.10.0...26100]
+%DevDesc_Generic% = Install.W11, PCI\VEN_8086&DEV_15F3
+%DevDesc_Asus%    = Install.W11, PCI\VEN_8086&DEV_15F3&SUBSYS_86721043
+%DevDesc_New%     = Install.W11, PCI\VEN_8086&DEV_125C
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+netdemo.sys = 1
+
+[Strings]
+Intel           = "Intel"
+DevDesc_Generic = "Intel(R) Ethernet Controller (2) I225-V"
+DevDesc_Asus    = "Intel(R) Ethernet Controller I225-V (ASUS); Sonderzeichen"
+DevDesc_New     = "Intel(R) Ethernet Controller I226-V"
+DiskName        = "Intel Treiberdatenträger"
+
+[Strings.0407]
+DiskName        = "Datenträger (DE)"

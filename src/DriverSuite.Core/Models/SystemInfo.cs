@@ -32,7 +32,7 @@ public sealed class OsInfo
     public int Ubr { get; init; }
     /// <summary>amd64, arm64 oder x86.</summary>
     public string Architecture { get; init; } = "amd64";
-    /// <summary>1 = Workstation, 2 = Domaenencontroller, 3 = Server.</summary>
+    /// <summary>1 = Workstation, 2 = Domänencontroller, 3 = Server.</summary>
     public int ProductType { get; init; } = 1;
     public bool IsWindows11 => Major == 10 && Build >= 22000;
     public string FriendlyName => $"{(IsWindows11 ? "Windows 11" : "Windows 10")} {DisplayVersion} (Build {Build}.{Ubr}, {Architecture})".Replace("  ", " ");

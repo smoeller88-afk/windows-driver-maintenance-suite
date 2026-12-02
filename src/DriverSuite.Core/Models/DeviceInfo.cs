@@ -1,8 +1,8 @@
 namespace DriverSuite.Core.Models;
 
 /// <summary>
-/// Ein im System erkanntes Geraet (Geraeteknoten). Wird von der Windows-Schicht
-/// ueber SetupAPI/CfgMgr32 befuellt und ist serialisierbar (Backups, Berichte).
+/// Ein im System erkanntes Gerät (Geräteknoten). Wird von der Windows-Schicht
+/// über SetupAPI/CfgMgr32 befuellt und ist serialisierbar (Backups, Berichte).
 /// </summary>
 public sealed class DeviceInfo
 {
@@ -19,13 +19,13 @@ public sealed class DeviceInfo
     public IReadOnlyList<string> CompatibleIds { get; init; } = [];
     public bool IsPresent { get; init; } = true;
 
-    /// <summary>Geraeteknotenstatus (DN_* Flags aus cfg.h).</summary>
+    /// <summary>Geräteknotenstatus (DN_* Flags aus cfg.h).</summary>
     public uint StatusFlags { get; init; }
 
     /// <summary>Problemcode (CM_PROB_*). 0 = kein Problem.</summary>
     public uint ProblemCode { get; init; }
 
-    /// <summary>NDIS-Schnittstellentyp aus dem Treiberschluessel (*IfType), nur fuer Netzwerkgeraete.</summary>
+    /// <summary>NDIS-Schnittstellentyp aus dem Treiberschlüssel (*IfType), nur für Netzwerkgeräte.</summary>
     public int? NetworkIfType { get; init; }
 
     /// <summary>Installierter Treiber oder null, wenn kein Treiber installiert ist.</summary>
@@ -40,11 +40,11 @@ public sealed class DeviceInfo
 
     public bool HasDriver => Driver is not null && !string.IsNullOrEmpty(Driver.InfName);
 
-    /// <summary>Alle IDs in der Reihenfolge, die Windows fuer das Ranking verwendet.</summary>
+    /// <summary>Alle IDs in der Reihenfolge, die Windows für das Ranking verwendet.</summary>
     public IEnumerable<string> AllIds => HardwareIds.Concat(CompatibleIds);
 }
 
-/// <summary>Informationen zum aktuell installierten Treiber eines Geraets.</summary>
+/// <summary>Informationen zum aktuell installierten Treiber eines Geräts.</summary>
 public sealed class InstalledDriverInfo
 {
     public string? Version { get; init; }
@@ -53,7 +53,7 @@ public sealed class InstalledDriverInfo
     /// <summary>INF-Name im Treiberspeicher, z. B. oem42.inf.</summary>
     public string? InfName { get; init; }
     public string? InfSection { get; init; }
-    /// <summary>Die Hardware-ID, ueber die Windows den Treiber zugeordnet hat.</summary>
+    /// <summary>Die Hardware-ID, über die Windows den Treiber zugeordnet hat.</summary>
     public string? MatchingDeviceId { get; init; }
     /// <summary>Treiberrang (DEVPKEY_Device_DriverRank). Kleiner ist besser.</summary>
     public uint? Rank { get; init; }

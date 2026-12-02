@@ -23,7 +23,7 @@ public sealed partial record HardwareId
 
     public bool HasSubsystem => SubsystemId is not null;
 
-    /// <summary>Ist die ID spezifisch genug, um ein Geraet eindeutig zu identifizieren?</summary>
+    /// <summary>Ist die ID spezifisch genug, um ein Gerät eindeutig zu identifizieren?</summary>
     public bool IsSpecific => VendorId is not null && DeviceId is not null;
 
     public static HardwareId Parse(string raw)
@@ -66,7 +66,7 @@ public sealed partial record HardwareId
         };
     }
 
-    /// <summary>Vergleicht zwei IDs wie Windows: ohne Beachtung der Gross-/Kleinschreibung.</summary>
+    /// <summary>Vergleicht zwei IDs wie Windows: ohne Beachtung der Groß-/Kleinschreibung.</summary>
     public static bool IdEquals(string a, string b) =>
         string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 

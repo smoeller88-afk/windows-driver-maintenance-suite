@@ -95,6 +95,34 @@ public sealed class InfDriverPackage
         return result;
     }
 
+    /// <summary>
+    /// Alle Modelle aus sämtlichen in [Manufacturer] genannten Abschnitten, unabhängig vom Betriebssystem.
+    /// Dient dazu, ein Gerät zu erkennen, das das Paket zwar grundsätzlich unterstützt, aber nur für eine
+    /// andere Windows-Version/Architektur (dann: inkompatibel statt "nicht benötigt").
+    /// </summary>
+    public IReadOnlyList<InfModel> GetAllModels()
+    {
+        var result = new List<InfModel>();
+        foreach (var line in Inf.Section("Manufacturer"))
+        {
+            if (line.Values.Count == 0) continue;
+            var baseName = line.Values[0].Trim();
+            var sections = new List<(string Name, string? Decoration)> { (baseName, null) };
+            foreach (var d in line.Values.Skip(1).Select(v => v.Trim()).Where(v => v.Length > 0))
+                sections.Add(($"{baseName}.{d}", d));
+
+            foreach (var (sectionName, decoration) in sections)
+                foreach (var model in Inf.Section(sectionName))
+                {
+                    if (model.Key is null || model.Values.Count < 2) continue;
+                    var ids = model.Values.Skip(1).Select(v => v.Trim()).Where(v => v.Length > 0).ToList();
+                    if (ids.Count == 0) continue;
+                    result.Add(new InfModel(Inf.Expand(model.Key), model.Values[0].Trim(), ids[0], ids.Skip(1).ToList(), sectionName, decoration));
+                }
+        }
+        return result;
+    }
+
     /// <summary>Alle Plattformerweiterungen, die in [Manufacturer] genannt werden (zur Diagnose).</summary>
     public IReadOnlyList<string> DeclaredDecorations =>
         Inf.Section("Manufacturer").SelectMany(l => l.Values.Skip(1)).Select(v => v.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();

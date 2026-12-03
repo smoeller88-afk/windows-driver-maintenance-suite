@@ -14,6 +14,7 @@ using DriverSuite.Windows.Elevation;
 using DriverSuite.Windows.Hardware;
 using DriverSuite.Windows.Platform;
 using DriverSuite.Windows.Security;
+using DriverSuite.Windows.Backup;
 using DriverSuite.Windows.Sources;
 
 namespace DriverSuite.Windows;
@@ -236,6 +237,50 @@ public sealed class DriverUpdateService : IDisposable
         _log.Info(LogCategory.Installation, $"Installationsauftrag {job.JobId} mit {tasks.Count} Treiber(n).");
         var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Programmpfad unbekannt.");
         return ElevatedAgent.RunJobAsync(job, _paths.Jobs, exe, _log, os, progress, ct);
+    }
+
+    /// <summary>Pfad zum Wiederherstellungsstarter (neben der EXE), zum Mitkopieren in die Sicherung.</summary>
+    public string? FindRecoveryLauncher()
+    {
+        foreach (var name in new[] { Core.Backup.BackupLayout.LauncherFileName, "Wiederherstellung_Starten.exe" })
+        {
+            var p = Path.Combine(AppContext.BaseDirectory, name);
+            if (File.Exists(p)) return p;
+        }
+        return null;
+    }
+
+    public RecoveryController CreateRecoveryController() => new(_log);
+
+    /// <summary>Erstellt eine Treibersicherung über den erhöhten Hilfsprozess (eine UAC-Abfrage).</summary>
+    public Task<Elevation.RecoveryJobResult> CreateBackupAsync(string destinationRoot, bool networkOnly, IProgress<BackupProgress>? progress, CancellationToken ct)
+    {
+        var job = new Elevation.RecoveryJob
+        {
+            JobId = DateTime.Now.ToString("yyyyMMdd_HHmmss"),
+            Kind = Elevation.RecoveryJobKind.CreateBackup,
+            DestinationRoot = destinationRoot,
+            BackupKind = networkOnly ? Core.Backup.BackupKind.NetworkEmergency : Core.Backup.BackupKind.Full,
+            NetworkOnly = networkOnly,
+            LauncherSourceExe = FindRecoveryLauncher(),
+        };
+        var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Programmpfad unbekannt.");
+        return Elevation.RecoveryElevation.RunAsync(job, _paths.Jobs, exe, _log, progress, ct);
+    }
+
+    /// <summary>Installiert ausgewählte Treiber aus einer Sicherung über den erhöhten Hilfsprozess.</summary>
+    public Task<Elevation.RecoveryJobResult> RestoreAsync(string backupRoot, IEnumerable<string> packageIds, IProgress<BackupProgress>? progress, CancellationToken ct)
+    {
+        var job = new Elevation.RecoveryJob
+        {
+            JobId = DateTime.Now.ToString("yyyyMMdd_HHmmss"),
+            Kind = Elevation.RecoveryJobKind.Restore,
+            BackupRoot = backupRoot,
+            SelectedPackageIds = packageIds.ToList(),
+            HistoryFile = _paths.HistoryFile,
+        };
+        var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Programmpfad unbekannt.");
+        return Elevation.RecoveryElevation.RunAsync(job, _paths.Jobs, exe, _log, progress, ct);
     }
 
     public void Dispose() => _http.Dispose();

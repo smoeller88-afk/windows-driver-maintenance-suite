@@ -118,6 +118,8 @@ public static class ElevatedAgent
     /// <summary>Einstiegspunkt im erhöhten Hilfsprozess.</summary>
     public static async Task<int> AgentMainAsync(string[] args, string logFolder)
     {
+        if (args.Contains(RecoveryElevation.RecoveryArgument))
+            return await RecoveryElevation.AgentMainAsync(args, logFolder).ConfigureAwait(false);
         string? jobPath = null, pipeName = null;
         for (var i = 0; i < args.Length - 1; i++)
         {

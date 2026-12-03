@@ -11,6 +11,8 @@ using DriverSuite.Core.Sources;
 using DriverSuite.Windows;
 using DriverSuite.Windows.Elevation;
 using DriverSuite.Windows.Platform;
+using DriverSuite.Core.Backup;
+using DriverSuite.Windows.Backup;
 using DriverSuite.Windows.Security;
 
 [assembly: SupportedOSPlatform("windows")]
@@ -57,6 +59,10 @@ internal static class Program
                 "scan" => await ScanAsync(service, args, cts.Token),
                 "analyze" => await AnalyzeAsync(service, args, cts.Token),
                 "install" => await InstallAsync(service, args, cts.Token),
+                "backup" => await BackupAsync(service, args, cts.Token),
+                "netbackup" => await BackupAsync(service, args.Append("--network-only").ToArray(), cts.Token),
+                "verify-backup" => await VerifyBackupAsync(args, cts.Token),
+                "restore" => await RestoreAsync(service, args, cts.Token),
                 "verify" => Verify(args),
                 "inf" => ShowInf(args),
                 _ => Unknown(args[0]),
@@ -131,6 +137,83 @@ internal static class Program
         foreach (var r in jr.Results) Console.WriteLine($"Ergebnis: {r.Outcome} – {r.Message}");
         if (jr.AnyRebootRequired) Console.WriteLine("Ein Neustart ist erforderlich. Bitte starten Sie den PC zu einem passenden Zeitpunkt selbst neu.");
         return jr.Results.All(r => r.Outcome is Core.History.InstallOutcome.Success or Core.History.InstallOutcome.SuccessRebootRequired) ? 0 : 6;
+    }
+
+    private static async Task<int> BackupAsync(DriverUpdateService service, string[] args, CancellationToken ct)
+    {
+        if (!ElevatedAgent.IsElevated) Console.WriteLine("Hinweis: Für den Treiberexport werden Administratorrechte benötigt. Bitte die Eingabeaufforderung als Administrator starten.");
+        var dest = Values(args, "--dest").FirstOrDefault() ?? Directory.GetCurrentDirectory();
+        var networkOnly = Has(args, "--network-only");
+        var scan = await service.ScanAsync(ct);
+        PrintSystem(scan.System);
+        var launcher = FindLauncher();
+        var options = new BackupOptions(networkOnly ? BackupKind.NetworkEmergency : BackupKind.Full, networkOnly, launcher is not null);
+        Console.WriteLine($"Sichere {(networkOnly ? "Netzwerk-" : "")}Treiber nach {dest} …");
+        var svc = new DriverBackupService(service.Log);
+        var result = await svc.CreateAsync(dest, scan.System, scan.Devices, launcher,
+            options, new Progress<BackupProgress>(p => Console.WriteLine($"  {p.Text}")), ct);
+        foreach (var w in result.Warnings) Console.WriteLine("  ! " + w);
+        if (!result.Success) { Console.Error.WriteLine("Sicherung fehlgeschlagen: " + result.Error); return 5; }
+        Console.WriteLine($"Fertig: {result.Manifest.Packages.Count} Pakete, {result.ExportedFiles} Dateien, {result.TotalBytes / 1024 / 1024} MB.");
+        Console.WriteLine($"Ordner: {result.RootFolder}");
+        Console.WriteLine($"Bericht: {Path.Combine(result.RootFolder, BackupLayout.ReportFileName)}");
+        if (launcher is null) Console.WriteLine("Hinweis: Wiederherstellung_Starten.exe wurde nicht gefunden (neben der CLI ablegen), daher nicht mitkopiert.");
+        return 0;
+    }
+
+    private static async Task<int> VerifyBackupAsync(string[] args, CancellationToken ct)
+    {
+        var folder = args.Skip(1).FirstOrDefault(a => !a.StartsWith('-'));
+        if (folder is null) { Console.Error.WriteLine("Pfad zur Sicherung fehlt."); return 2; }
+        if (!BackupLayout.LooksLikeBackup(folder)) { var f = BackupLayout.FindBackups(folder); if (f.Count > 0) folder = f[0]; }
+        var layout = new BackupLayout(folder);
+        if (!BackupLayout.LooksLikeBackup(folder)) { Console.Error.WriteLine("Keine gültige Treibersicherung gefunden."); return 2; }
+        var manifest = BackupManifest.Load(layout);
+        Console.WriteLine($"Sicherung vom {manifest.CreatedAt:dd.MM.yyyy HH:mm} – {manifest.System.Manufacturer} {manifest.System.Model}");
+        Console.WriteLine($"{manifest.Packages.Count} Pakete ({manifest.Packages.Count(p => p.IsNetwork)} Netzwerk), {manifest.Devices.Count} Geräte erfasst.");
+        Console.WriteLine("Prüfe Prüfsummen …");
+        var report = await ChecksumManifest.VerifyAsync(layout, null, new Progress<string>(s => Console.WriteLine("  " + s)), ct);
+        if (report.ChecksumFileMissing) { Console.WriteLine("Keine Prüfsummendatei vorhanden – Integrität nicht automatisch prüfbar."); return 1; }
+        if (report.IsIntact) { Console.WriteLine($"OK: {report.FilesChecked} Dateien geprüft, alle unverändert."); return 0; }
+        Console.WriteLine($"ACHTUNG: {report.Issues.Count} Problem(e):");
+        foreach (var i in report.Issues.Take(50)) Console.WriteLine($"  {(i.Problem == FileIntegrity.Missing ? "fehlt" : "verändert")}: {i.RelativePath}");
+        return 7;
+    }
+
+    private static async Task<int> RestoreAsync(DriverUpdateService service, string[] args, CancellationToken ct)
+    {
+        if (!ElevatedAgent.IsElevated) Console.WriteLine("Hinweis: Für die Installation werden Administratorrechte benötigt. Bitte als Administrator ausführen.");
+        var folder = Values(args, "--backup").FirstOrDefault();
+        if (folder is null) { Console.Error.WriteLine("--backup \"Ordner\" fehlt."); return 2; }
+        var controller = new RecoveryController(service.Log);
+        var backup = await controller.LoadAsync(folder, new Progress<BackupProgress>(p => Console.WriteLine("  " + p.Text)), ct);
+        var current = controller.ScanCurrentHardware(ct);
+        var plan = controller.BuildPlan(backup, current);
+        var install = plan.ToInstall.Where(p => !Has(args, "--network") || p.IsNetwork).ToList();
+        Console.WriteLine($"\nAktueller PC: {plan.Comparison.CurrentComputer}");
+        Console.WriteLine($"{install.Count} passende Treiber ({install.Count(p => p.IsNetwork)} Netzwerk):");
+        foreach (var p in install) Console.WriteLine($"  {(p.IsNetwork ? "[Netz] " : "")}{string.Join(", ", p.NeededMatches.Select(m => m.Device.DisplayName).Distinct())}: {p.Package.OriginalInfName} {p.Package.Version}");
+        if (install.Count == 0) return 0;
+        if (!Has(args, "--yes")) { Console.Write("Diese Treiber installieren? [j/N] "); if (!string.Equals(Console.ReadLine()?.Trim(), "j", StringComparison.OrdinalIgnoreCase)) return 0; }
+        var svc = new DriverRestoreService(service.Log);
+        var result = await svc.RestoreAsync(backup.Layout, plan, install, current.System.Os, service.Paths.HistoryFile, backup.Layout.Logs,
+            new Progress<BackupProgress>(p => Console.WriteLine($"  {p.Text}")), ct);
+        foreach (var it in result.Items) Console.WriteLine($"  {(it.Outcome is Core.History.InstallOutcome.Success or Core.History.InstallOutcome.SuccessRebootRequired ? "OK" : "FEHLER")}: {it.DeviceName} – {it.Message}");
+        Console.WriteLine($"{result.Installed} von {install.Count} installiert.");
+        if (result.AnyRebootRequired) Console.WriteLine("Ein Neustart ist erforderlich. Bitte selbst neu starten.");
+        if (result.ReportPath is not null) Console.WriteLine("Bericht: " + result.ReportPath);
+        return result.Installed == install.Count ? 0 : 6;
+    }
+
+    private static string? FindLauncher()
+    {
+        var dir = AppContext.BaseDirectory;
+        foreach (var name in new[] { BackupLayout.LauncherFileName, "Wiederherstellung_Starten.exe" })
+        {
+            var p = Path.Combine(dir, name);
+            if (File.Exists(p)) return p;
+        }
+        return null;
     }
 
     private static int Verify(string[] args)
@@ -209,6 +292,10 @@ internal static class Program
           analyze  [--offline] [--repo ordner]... [--all] Treiberquellen abfragen, fehlende/veraltete Treiber ermitteln
                    [--json datei] [--html datei]
           install  --device "INSTANZ-ID" [--yes]           Empfohlenen Treiber für ein Gerät installieren (UAC-Abfrage)
+          backup   [--dest ordner] [--network-only]       Alle Treiber sichern (Neuinstallations-Backup, benötigt Admin)
+          netbackup [--dest ordner]                        Nur Netzwerk-Treiber sichern (Notfallpaket)
+          verify-backup ordner                            Integrität einer Treibersicherung prüfen (Prüfsummen)
+          restore  --backup ordner [--network] [--yes]     Passende Treiber aus einer Sicherung installieren (benötigt Admin)
           verify   treiber.inf                            Signatur und Integrität eines Treiberpakets prüfen
           inf      treiber.inf                            Unterstützte Hardware-IDs eines Pakets für dieses Windows anzeigen
         """);

@@ -18,7 +18,7 @@ using Microsoft.Win32;
 
 namespace DriverSuite.App.ViewModels;
 
-public enum Page { Dashboard, Hardware, Drivers, Progress, History, Logs, Settings }
+public enum Page { Dashboard, Hardware, Drivers, Reinstall, UsbRestore, Progress, History, Logs, Settings }
 
 public enum DriverFilter { All, NeedsAction, Missing, Faulty, Outdated, Updates, Uncertain }
 
@@ -39,6 +39,7 @@ public sealed partial class MainViewModel : ObservableObject
         HardwareView = new ListCollectionView(Devices);
         HardwareView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DeviceRowViewModel.Category)));
         HardwareView.SortDescriptions.Add(new SortDescription(nameof(DeviceRowViewModel.CategoryKind), ListSortDirection.Ascending));
+        Reinstall = new ReinstallViewModel(service);
         _service.Log.EntryWritten += e => Application.Current?.Dispatcher.BeginInvoke(() =>
         {
             LogEntries.Insert(0, e);
@@ -49,6 +50,8 @@ public sealed partial class MainViewModel : ObservableObject
         ReloadHistory();
         _selectedNav = Navigation[0];
     }
+
+    public ReinstallViewModel Reinstall { get; }
 
     public IReadOnlyList<NavEntry> Navigation { get; } =
     [

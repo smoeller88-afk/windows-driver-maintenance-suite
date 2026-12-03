@@ -17,6 +17,8 @@ $common = @("-c", $Configuration, "-r", "win-x64", "--self-contained", "true",
             "-p:DebugType=none")
 dotnet publish "$root\src\DriverSuite.App" @common -o "$out\DriverSuite"
 dotnet publish "$root\src\DriverSuite.Cli" @common -o "$out\DriverSuite"
+# Eigenständiger USB-Wiederherstellungsstarter
+dotnet publish "$root\src\DriverSuite.Recovery" @common -o "$out\DriverSuite"
 
 # Portable Variante: identische Programme + portable.flag (Daten neben der EXE)
 Copy-Item "$out\DriverSuite" "$out\DriverSuite_Portabel" -Recurse

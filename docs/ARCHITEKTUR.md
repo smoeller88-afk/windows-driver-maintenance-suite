@@ -67,3 +67,14 @@ ohne Abhängigkeit zur WPF-Hauptanwendung, nur zu Core/Windows), Software- und W
 | Keine Neustarts | Es gibt keinen Code, der neu startet; Neustartbedarf wird angezeigt und protokolliert |
 | Richtlinien respektieren | WUA mit Standard-Serverauswahl (Windows Update bzw. WSUS laut Richtlinie); keine Änderung von Einstellungen; Computerschutz wird nicht aktiviert |
 | Alles protokollieren | `AppLog` (Text + JSON) und `DriverHistoryStore` |
+
+## Auslieferung und Installer (Phase 5)
+
+- **Designs**: drei umschaltbare ResourceDictionaries unter `src/DriverSuite.App/Themes/` (Windows11, Admin, Simple);
+  `ThemeManager` tauscht zur Laufzeit das erste zusammengeführte Wörterbuch; Oberfläche nutzt `DynamicResource`.
+- **Portable App + USB-Starter**: werden direkt von `build.ps1`/`build.sh` erzeugt (`artifacts/DriverSuite`,
+  `DriverSuite_Portabel.zip`).
+- **MSI-Installer**: WiX-Toolset v5 unter `installer/` (`Product.wxs`, `DriverSuite.Installer.wixproj`).
+  Einmalig die CLI installieren: `dotnet tool install --global wix --version 5.0.2`. Bauen auf Windows:
+  `installer\build-installer.ps1`. WiX unterstützt offiziell nur Windows – in der Linux-Cloud ist der MSI-Build
+  nicht möglich (siehe `docs/OFFENE_PUNKTE.md`).

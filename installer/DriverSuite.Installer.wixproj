@@ -1,0 +1,15 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!--
+    MSI-Installerprojekt für DriverSuite. Baut auf Windows aus den veröffentlichten EXEs.
+    Voraussetzung: zuvor build.ps1/build.sh ausführen (erzeugt artifacts\DriverSuite).
+    Bauen:  dotnet build installer\DriverSuite.Installer.wixproj -c Release
+    Ergebnis: installer\bin\Release\DriverSuite.Installer.msi
+  -->
+  <PropertyGroup>
+    <OutputName>DriverSuite-Setup</OutputName>
+    <DefineConstants>SourceDir=$(MSBuildThisFileDirectory)..\artifacts\DriverSuite</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Product.wxs" />
+  </ItemGroup>
+</Project>

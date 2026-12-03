@@ -6,7 +6,7 @@
         xmlns:vm="clr-namespace:DriverSuite.App.ViewModels"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="DriverSuite – PC-Treiber- und Wartungssoftware" Height="820" Width="1320" MinWidth="980" MinHeight="620"
-        Background="{StaticResource WindowBg}" WindowStartupLocation="CenterScreen">
+        Background="{DynamicResource WindowBg}" WindowStartupLocation="CenterScreen">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="250"/>
@@ -18,7 +18,7 @@
         </Grid.RowDefinitions>
 
         <!-- Navigation -->
-        <DockPanel Grid.Column="0" Grid.Row="0" Background="{StaticResource NavBg}">
+        <DockPanel Grid.Column="0" Grid.Row="0" Background="{DynamicResource NavBg}">
             <StackPanel DockPanel.Dock="Top" Margin="16,18,16,12">
                 <TextBlock Text="DriverSuite" FontSize="20" FontWeight="SemiBold"/>
                 <TextBlock Text="Treiber · Wartung · Wiederherstellung" Style="{StaticResource Muted}" FontSize="12"/>
@@ -73,12 +73,12 @@
                     </Border>
                     <WrapPanel>
                         <Border Style="{StaticResource Card}" Width="180"><StackPanel><TextBlock Text="{Binding CountDevices}" FontSize="30" FontWeight="SemiBold"/><TextBlock Text="Geräte erkannt" Style="{StaticResource Muted}"/></StackPanel></Border>
-                        <Border Style="{StaticResource Card}" Width="180"><StackPanel><TextBlock Text="{Binding CountMissing}" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource Danger}"/><TextBlock Text="Fehlende Treiber" Style="{StaticResource Muted}"/></StackPanel></Border>
-                        <Border Style="{StaticResource Card}" Width="180"><StackPanel><TextBlock Text="{Binding CountFaulty}" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource Danger}"/><TextBlock Text="Fehlerhafte Geräte" Style="{StaticResource Muted}"/></StackPanel></Border>
-                        <Border Style="{StaticResource Card}" Width="180"><StackPanel><TextBlock Text="{Binding CountOutdated}" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource Warning}"/><TextBlock Text="Veraltete Treiber" Style="{StaticResource Muted}"/></StackPanel></Border>
-                        <Border Style="{StaticResource Card}" Width="180"><StackPanel><TextBlock Text="{Binding CountUpdates}" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource Warning}"/><TextBlock Text="Empfohlene Updates" Style="{StaticResource Muted}"/></StackPanel></Border>
-                        <Border Style="{StaticResource Card}" Width="180"><StackPanel><TextBlock Text="{Binding CountOptional}" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource Accent}"/><TextBlock Text="Optionale Updates" Style="{StaticResource Muted}"/></StackPanel></Border>
-                        <Border Style="{StaticResource Card}" Width="180"><StackPanel><TextBlock Text="{Binding CountUncertain}" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource Info}"/><TextBlock Text="Unklare Geräte" Style="{StaticResource Muted}"/></StackPanel></Border>
+                        <Border Style="{StaticResource Card}" Width="180"><StackPanel><TextBlock Text="{Binding CountMissing}" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource Danger}"/><TextBlock Text="Fehlende Treiber" Style="{StaticResource Muted}"/></StackPanel></Border>
+                        <Border Style="{StaticResource Card}" Width="180"><StackPanel><TextBlock Text="{Binding CountFaulty}" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource Danger}"/><TextBlock Text="Fehlerhafte Geräte" Style="{StaticResource Muted}"/></StackPanel></Border>
+                        <Border Style="{StaticResource Card}" Width="180"><StackPanel><TextBlock Text="{Binding CountOutdated}" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource Warning}"/><TextBlock Text="Veraltete Treiber" Style="{StaticResource Muted}"/></StackPanel></Border>
+                        <Border Style="{StaticResource Card}" Width="180"><StackPanel><TextBlock Text="{Binding CountUpdates}" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource Warning}"/><TextBlock Text="Empfohlene Updates" Style="{StaticResource Muted}"/></StackPanel></Border>
+                        <Border Style="{StaticResource Card}" Width="180"><StackPanel><TextBlock Text="{Binding CountOptional}" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/><TextBlock Text="Optionale Updates" Style="{StaticResource Muted}"/></StackPanel></Border>
+                        <Border Style="{StaticResource Card}" Width="180"><StackPanel><TextBlock Text="{Binding CountUncertain}" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource Info}"/><TextBlock Text="Unklare Geräte" Style="{StaticResource Muted}"/></StackPanel></Border>
                         <Border Style="{StaticResource Card}" Width="180"><StackPanel><TextBlock Text="{Binding CountFailedInstalls}" FontSize="30" FontWeight="SemiBold"/><TextBlock Text="Fehlgeschl. Install. (30 Tage)" Style="{StaticResource Muted}"/></StackPanel></Border>
                     </WrapPanel>
                     <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,12" Visibility="{Binding AnalysisDone, Converter={StaticResource InvBoolToVis}}"
@@ -398,7 +398,7 @@
                                 </DataGridTemplateColumn>
                                 <DataGridTemplateColumn Header="Netz" Width="42">
                                     <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                                        <TextBlock Text="◆" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" Visibility="{Binding IsNetwork, Converter={StaticResource BoolToVis}}"/>
+                                        <TextBlock Text="◆" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" Visibility="{Binding IsNetwork, Converter={StaticResource BoolToVis}}"/>
                                     </DataTemplate></DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Gerät" Binding="{Binding Device}" Width="2*" IsReadOnly="True"/>
@@ -413,6 +413,27 @@
                         <ListBox ItemsSource="{Binding ProgressLines}" FontFamily="Consolas" FontSize="12"/>
                     </TabItem>
                 </TabControl>
+            </DockPanel>
+
+            <!-- Downloadübersicht -->
+            <DockPanel Grid.Row="1" Visibility="{Binding CurrentPage, Converter={StaticResource PageToVis}, ConverterParameter=Downloads}" Margin="0,0,12,12">
+                <StackPanel DockPanel.Dock="Top" DataContext="{Binding Downloads}">
+                    <TextBlock Text="Downloadübersicht" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,10" TextWrapping="Wrap" Text="{Binding Status}"/>
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button Content="Aktualisieren" Command="{Binding RefreshCommand}" Margin="0,0,12,0"/>
+                        <Button Content="Downloadordner öffnen" Command="{Binding OpenFolderCommand}"/>
+                    </WrapPanel>
+                </StackPanel>
+                <Border Style="{StaticResource Card}" DataContext="{Binding Downloads}">
+                    <DataGrid ItemsSource="{Binding Downloads}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Datei" Binding="{Binding Name}" Width="*"/>
+                            <DataGridTextColumn Header="Größe" Binding="{Binding Size}" Width="100"/>
+                            <DataGridTextColumn Header="Geändert" Binding="{Binding Modified}" Width="150"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
             </DockPanel>
 
             <!-- Installationsfortschritt -->
@@ -481,6 +502,14 @@
                     <TextBlock Text="{Binding SettingsInfo}" Style="{StaticResource Muted}" Margin="0,0,0,14"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
+                            <TextBlock Text="Design" Style="{StaticResource SectionTitle}"/>
+                            <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SettingTheme}" Width="320" HorizontalAlignment="Left"/>
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0"
+                                       Text="Windows11: modernes Windows-11-Design (hell). Admin: professionelles IT-Administrator-Design (dunkel, dicht). Simple: einfaches Benutzerdesign (große Schrift). Die Auswahl wird sofort als Vorschau angewandt; alle Funktionen sind in jedem Design verfügbar."/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
                             <TextBlock Text="Installationsmodus" Style="{StaticResource SectionTitle}"/>
                             <ComboBox ItemsSource="{Binding InstallModes}" SelectedItem="{Binding SettingInstallMode}" Width="320" HorizontalAlignment="Left"/>
                             <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0"
@@ -515,7 +544,7 @@
         </Grid>
 
         <!-- Statusleiste -->
-        <Border Grid.Row="1" Grid.ColumnSpan="2" Background="White" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,1,0,0" Padding="16,6">
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,1,0,0" Padding="16,6">
             <DockPanel>
                 <ProgressBar DockPanel.Dock="Right" Width="160" Height="6" IsIndeterminate="{Binding ProgressIndeterminate}" Value="{Binding ProgressValue}"
                              Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" Margin="12,0,0,0"/>

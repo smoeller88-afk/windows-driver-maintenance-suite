@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  WiX-Quelle für das installierbare Windows-Paket (MSI) von DriverSuite.
+  Installiert die drei eigenständigen EXEs (Hauptanwendung, Kommandozeile, USB-Wiederherstellungsstarter)
+  nach "Programme\DriverSuite" und legt Startmenü-Verknüpfungen an. Per-Machine-Installation (benötigt Admin).
+  Bauen auf Windows:  wix build installer\Product.wxs -d SourceDir=artifacts\DriverSuite -o artifacts\DriverSuite-Setup.msi
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="DriverSuite"
+           Manufacturer="DriverSuite"
+           Version="1.0.0.0"
+           UpgradeCode="7D4F6A2E-6C1B-4E2A-9E1D-2B7C4A9F0E51"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <MajorUpgrade DowngradeErrorMessage="Eine neuere Version von DriverSuite ist bereits installiert." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Verzeichnisstruktur: Programme\DriverSuite -->
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="DriverSuite" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AppProgramMenu" Name="DriverSuite" />
+    </StandardDirectory>
+
+    <Component Directory="INSTALLFOLDER" Id="MainApp" Guid="*">
+      <File Id="DriverSuiteExe" Source="$(var.SourceDir)/DriverSuite.exe" KeyPath="yes" />
+    </Component>
+    <Component Directory="INSTALLFOLDER" Id="CliApp" Guid="*">
+      <File Id="DriverSuiteCliExe" Source="$(var.SourceDir)/DriverSuite.Cli.exe" KeyPath="yes" />
+    </Component>
+    <Component Directory="INSTALLFOLDER" Id="RecoveryApp" Guid="*">
+      <File Id="RecoveryExe" Source="$(var.SourceDir)/Wiederherstellung_Starten.exe" KeyPath="yes" />
+    </Component>
+
+    <!-- Startmenü-Verknüpfungen -->
+    <Component Directory="AppProgramMenu" Id="Shortcuts" Guid="*">
+      <Shortcut Id="StartMenuApp" Name="DriverSuite" Target="[INSTALLFOLDER]DriverSuite.exe" WorkingDirectory="INSTALLFOLDER" />
+      <Shortcut Id="StartMenuRecovery" Name="USB-Wiederherstellung" Target="[INSTALLFOLDER]Wiederherstellung_Starten.exe" WorkingDirectory="INSTALLFOLDER" />
+      <RemoveFolder Id="RemoveAppProgramMenu" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\DriverSuite" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Feature Id="Main" Title="DriverSuite" Level="1">
+      <ComponentRef Id="MainApp" />
+      <ComponentRef Id="CliApp" />
+      <ComponentRef Id="RecoveryApp" />
+      <ComponentRef Id="Shortcuts" />
+    </Feature>
+  </Package>
+</Wix>

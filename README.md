@@ -1,48 +1,53 @@
 # DriverSuite – PC-Treiber- und Wartungssoftware für Windows 10/11 (64-Bit)
 
-Native Windows-Anwendung zur Hardwareanalyse, Treiberverwaltung, Treibersicherung und -wiederherstellung.
-Entwicklung in fünf Phasen; dieser Stand ist **Phase 1: technische Grundlage und Treiberverwaltung**.
+Native Windows-Anwendung zur Hardwareanalyse, Treiberverwaltung, Treibersicherung und -wiederherstellung,
+Softwareverwaltung und Windows-Update-Verwaltung – mit eigenständigem USB-Wiederherstellungsstarter.
 
-## Stand Phase 1
+Entwicklung in fünf Phasen, **alle fünf Phasen umgesetzt**. Die plattformneutrale Logik ist per Unit-Tests
+auf Linux abgesichert (133 Tests); die Windows-spezifischen Teile sind kompiliert und müssen auf echter
+Hardware abgenommen werden (siehe `docs/TESTANLEITUNG_PHASE1.md` … `PHASE5.md`).
 
-| Funktion | Status |
+## Funktionen
+
+| Bereich | Inhalt |
 |---|---|
-| Hardwareerkennung über SetupAPI (alle Geräteklassen, Hardware-/kompatible IDs, Instanz-ID, Problemcodes) | implementiert, Build ok, **auf echter Hardware noch zu testen** |
-| PC-/Mainboard-/BIOS-/Windows-Daten über WMI | implementiert, auf echter Hardware zu testen |
-| Identifikation unbekannter Geräte (PCI/USB-ID-Datenbank, Vertrauensstufe) | implementiert und getestet (Unit-Tests) |
-| Erkennung fehlender, fehlerhafter, veralteter Treiber, empfohlene/optionale Updates | implementiert und getestet (Unit-Tests) |
-| INF-Auswertung inkl. Windows-Versions-/Architektur-Abschnitten | implementiert und getestet |
-| Quelle Windows Update (WUA) | implementiert, auf echter Hardware zu testen |
-| Quelle Microsoft Update-Katalog | Parser mit echten Katalogantworten getestet; Online-Ablauf auf Windows zu testen |
-| Quelle lokales Treiberarchiv (offline) | implementiert und getestet |
-| Download mit HTTPS-/Host-Allowlist, SHA-256, Wiederaufnahme, Wiederholung, Abbruch | implementiert und getestet |
-| Signatur- und Integritätsprüfung (WinVerifyTrust, Katalogmitgliedschaft) | implementiert, auf Windows zu testen |
-| Installation über pnputil / Windows Update, Sicherung des alten Treibers, Wiederherstellungspunkt | implementiert, auf Windows zu testen |
-| Fortschritt, Abbruch, Protokolle (Text + JSON), Treiberhistorie | implementiert |
-| WPF-Oberfläche (Dashboard, Hardware, Treiberverwaltung, Fortschritt, Historie, Protokolle, Einstellungen) | implementiert, Build ok, auf Windows zu testen |
-| Kommandozeile `DriverSuite.Cli.exe` (scan, analyze, install, verify, inf) | implementiert |
-
-Herstellerspezifische Kataloge (Dell, HP, Lenovo, NVIDIA, AMD, Intel) sind **noch nicht** angebunden; in Phase 1 werden
-deren Treiber nur gefunden, soweit sie über Windows Update bzw. den Microsoft Update-Katalog veröffentlicht sind
-(das ist bei den meisten OEM- und Chipherstellern der Fall). Siehe `docs/OFFENE_PUNKTE.md`.
+| Hardwareerkennung | SetupAPI/WMI: alle Geräteklassen, Hardware-/kompatible IDs, Problemcodes, PC-/BIOS-/Windows-Daten |
+| Treiberverwaltung | Quellen Windows Update, Microsoft Update-Katalog, lokale Archive; Signatur-/Integritätsprüfung; Installation über pnputil/WUA mit Sicherung und Wiederherstellungspunkt |
+| Neuinstallations-Assistent | Vollsicherung + Netzwerk-Notfallpaket mit SHA-256-Prüfsummen und HTML-Bericht |
+| USB-Wiederherstellung | Eigenständiger `Wiederherstellung_Starten.exe`, Abgleich mit aktueller Hardware, Netzwerk zuerst |
+| PC Health Check | Geräte-, Treiber- und Systemzustand mit verständlichen Lösungsvorschlägen; Offline-fähig |
+| Offline-Modus | Prüfung/Sicherung/Wiederherstellung ohne Internet; Treiberpaket-Import/-Export (geprüftes ZIP) |
+| Softwareverwaltung | Installierte Programme + Updates über winget (einzeln/gesammelt) |
+| Windows-Updates | WUA-Suche/-Installation, Klassifizierung (Sicherheit/Qualität/Funktion/.NET/Defender/optional); Funktionsupdates nur mit Zustimmung |
+| Oberfläche | Vollständige Navigation inkl. Downloadübersicht, Fortschritt, Historie, Protokolle, Einstellungen |
+| Designs | Drei umschaltbare Designs: Windows 11, IT-Administrator, Einfach |
+| Kommandozeile | `DriverSuite.Cli.exe` (scan, analyze, install, backup, restore, health, software, winupdate, …) |
 
 ## Bauen
 
-Voraussetzung: .NET 10 SDK. Unter Windows:
+Voraussetzung: .NET 10 SDK.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1
+powershell -ExecutionPolicy Bypass -File .\build.ps1     # Windows
+./build.sh                                               # Linux/macOS (Cross-Build der win-x64-EXEs)
 ```
 
-Ergebnis in `artifacts\`: `DriverSuite\DriverSuite.exe` (Oberfläche), `DriverSuite\DriverSuite.Cli.exe` (Kommandozeile),
-`DriverSuite_Portabel.zip` (portable Variante: Daten liegen neben der EXE). Ein Installer folgt in Phase 5.
+Ergebnis in `artifacts\DriverSuite\`: `DriverSuite.exe` (Oberfläche), `DriverSuite.Cli.exe` (Kommandozeile),
+`Wiederherstellung_Starten.exe` (USB-Starter) sowie `DriverSuite_Portabel.zip` (portable Variante).
 
-## Testen auf einem echten Windows-PC (Abnahme Phase 1)
+### Installer (MSI)
 
-Siehe `docs/TESTANLEITUNG_PHASE1.md`.
+Auf Windows, nach dem Hauptbuild:
+
+```powershell
+installer\build-installer.ps1        # erzeugt artifacts\DriverSuite-Setup.msi (benötigt die WiX-CLI)
+```
+
+Das WiX-Toolset unterstützt nur Windows; die Installer-Quelle liegt in `installer\`. Siehe `docs/OFFENE_PUNKTE.md`.
 
 ## Dokumentation
 
+- `docs/BEDIENUNGSANLEITUNG.md` – Bedienungsanleitung für Anwender
 - `docs/ARCHITEKTUR.md` – Aufbau, Technologieentscheidungen, Sicherheitsregeln
-- `docs/TESTANLEITUNG_PHASE1.md` – Schritte für den Test auf echter Hardware
+- `docs/TESTANLEITUNG_PHASE1.md` … `PHASE5.md` – Abnahme auf echter Hardware
 - `docs/OFFENE_PUNKTE.md` – bekannte Grenzen und offene Punkte

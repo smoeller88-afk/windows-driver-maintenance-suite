@@ -4,6 +4,9 @@
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
     <FontFamily x:Key="UiFont">Segoe UI, Consolas</FontFamily>
     <sys:Double x:Key="BaseFontSize">13</sys:Double>
+    <sys:Double x:Key="TitleFontSize">24</sys:Double>
+    <sys:Double x:Key="SectionFontSize">15</sys:Double>
+    <sys:Double x:Key="NavFontSize">13</sys:Double>
     <CornerRadius x:Key="CardRadius">4</CornerRadius>
 
     <SolidColorBrush x:Key="WindowBg" Color="#1E232E"/>

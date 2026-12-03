@@ -4,6 +4,9 @@
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
     <sys:Double x:Key="BaseFontSize">14</sys:Double>
+    <sys:Double x:Key="TitleFontSize">26</sys:Double>
+    <sys:Double x:Key="SectionFontSize">16</sys:Double>
+    <sys:Double x:Key="NavFontSize">14</sys:Double>
     <CornerRadius x:Key="CardRadius">8</CornerRadius>
 
     <SolidColorBrush x:Key="WindowBg" Color="#F3F3F3"/>

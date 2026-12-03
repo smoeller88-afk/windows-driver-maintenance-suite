@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Eigenständiger USB-Wiederherstellungsstarter: Wiederherstellung_Starten.exe.
+       Hängt bewusst NUR von Core und Windows ab, nicht von der WPF-Hauptanwendung,
+       damit er unabhängig vom frisch installierten Windows und ohne Einrichtung der
+       Hauptanwendung läuft. Wird als eigenständige Single-File-EXE veröffentlicht. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Wiederherstellung_Starten</AssemblyName>
+    <RootNamespace>DriverSuite.Recovery</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AssemblyTitle>DriverSuite Wiederherstellungsstarter</AssemblyTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DriverSuite.Windows\DriverSuite.Windows.csproj" />
+  </ItemGroup>
+</Project>

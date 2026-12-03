@@ -205,6 +205,93 @@
                 </Grid>
             </DockPanel>
 
+            <!-- Neuinstallations-Assistent: Sicherung erstellen -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding CurrentPage, Converter={StaticResource PageToVis}, ConverterParameter=Reinstall}">
+                <StackPanel DataContext="{Binding Reinstall}" Margin="0,0,12,12" MaxWidth="1000" HorizontalAlignment="Left">
+                    <TextBlock Text="Neuinstallations-Assistent" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,14" TextWrapping="Wrap"
+                               Text="Sichern Sie vor einer Windows-Neuinstallation alle Treiber auf einen USB-Stick. Die Sicherung enthält die Treiberpakete, Hardwareinformationen, einen HTML-Bericht, Prüfsummen und den eigenständigen Wiederherstellungsstarter. Nach der Neuinstallation starten Sie dort Wiederherstellung_Starten.exe."/>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Ziel-Datenträger" Style="{StaticResource SectionTitle}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <ComboBox MinWidth="420" ItemsSource="{Binding WritableDrives}" SelectedItem="{Binding SelectedDrive}" VerticalContentAlignment="Center">
+                                    <ComboBox.ItemTemplate><DataTemplate>
+                                        <TextBlock><Run Text="{Binding DriveRoot, Mode=OneWay}"/> <Run Text="{Binding DriveLabel, Mode=OneWay}"/> <Run Text="{Binding IsRemovable, Mode=OneWay}"/></TextBlock>
+                                    </DataTemplate></ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <Button Content="Aktualisieren" Command="{Binding RefreshDrivesCommand}" Margin="8,0,0,0"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding LauncherInfo}" Style="{StaticResource Muted}" Margin="0,0,0,10"/>
+                            <WrapPanel>
+                                <Button Style="{StaticResource HeroButton}" Content="VOLLSTÄNDIGE TREIBERSICHERUNG ERSTELLEN" Command="{Binding CreateBackupCommand}" Margin="0,0,12,8"/>
+                                <Button Content="Nur Netzwerk-Notfallpaket" Command="{Binding CreateNetworkBackupCommand}" MinHeight="56" Margin="0,0,0,8"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <ProgressBar Height="8" Value="{Binding Progress}" IsIndeterminate="{Binding Indeterminate}" Margin="0,0,0,8" Visibility="{Binding Busy, Converter={StaticResource BoolToVis}}"/>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Content="Abbrechen" Command="{Binding CancelCommand}" Visibility="{Binding Busy, Converter={StaticResource BoolToVis}}"/>
+                                <TextBlock Text="Verlauf" Style="{StaticResource SectionTitle}"/>
+                            </DockPanel>
+                            <ListBox ItemsSource="{Binding ProgressLines}" Height="260" BorderThickness="0" FontFamily="Consolas" FontSize="12"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- USB-Wiederherstellung -->
+            <DockPanel Grid.Row="1" Visibility="{Binding CurrentPage, Converter={StaticResource PageToVis}, ConverterParameter=UsbRestore}" Margin="0,0,12,12">
+                <StackPanel DockPanel.Dock="Top" DataContext="{Binding Reinstall}">
+                    <TextBlock Text="USB-Wiederherstellung" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,8" TextWrapping="Wrap"
+                               Text="Stellt Treiber aus einer Sicherung wieder her. Es werden nur Treiber installiert, die zur erkannten Hardware passen und deren Prüfsumme und Signatur stimmen. Netzwerk-Treiber zuerst."/>
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button Content="Sicherungen suchen" Command="{Binding SearchBackupsCommand}"/>
+                        <ComboBox MinWidth="360" Margin="0,0,8,0" VerticalContentAlignment="Center" ItemsSource="{Binding FoundBackups}" SelectedItem="{Binding SelectedBackup}">
+                            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding BackupRoot}"/></DataTemplate></ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Content="Ordner wählen …" Command="{Binding PickBackupFolderCommand}"/>
+                        <Button Content="Analysieren" Command="{Binding AnalyzeBackupCommand}"/>
+                        <Button Style="{StaticResource AccentButton}" Content="Ausgewählte wiederherstellen" Command="{Binding RestoreSelectedCommand}"/>
+                    </WrapPanel>
+                    <Border Background="#FFF4CE" BorderBrush="#E8D48A" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,12,8"
+                            Visibility="{Binding Warning, Converter={StaticResource NullToVis}}"><TextBlock Text="{Binding Warning}" TextWrapping="Wrap"/></Border>
+                    <Border Background="#FDE7E9" BorderBrush="#E8A6AD" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,12,8"
+                            Visibility="{Binding RebootHint, Converter={StaticResource NullToVis}}"><TextBlock Text="{Binding RebootHint}" TextWrapping="Wrap" FontWeight="SemiBold"/></Border>
+                    <TextBlock Text="{Binding BackupInfo}" Style="{StaticResource Muted}"/>
+                    <TextBlock Text="{Binding HardwareInfo}" Style="{StaticResource Muted}" Margin="0,2,0,8"/>
+                </StackPanel>
+                <TabControl DataContext="{Binding Reinstall}" Background="Transparent">
+                    <TabItem Header="Treiber">
+                        <DataGrid ItemsSource="{Binding Packages}" IsReadOnly="False">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="" Width="34">
+                                    <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                                        <CheckBox IsChecked="{Binding Selected, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanSelect}" HorizontalAlignment="Center"/>
+                                    </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Netz" Width="42">
+                                    <DataGridTemplateColumn.CellTemplate><DataTemplate>
+                                        <TextBlock Text="◆" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" Visibility="{Binding IsNetwork, Converter={StaticResource BoolToVis}}"/>
+                                    </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Gerät" Binding="{Binding Device}" Width="2*" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Treiber" Binding="{Binding Name}" Width="*" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="90" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Status" Binding="{Binding DecisionText}" Width="150" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Begründung" Binding="{Binding Reason}" Width="2*" IsReadOnly="True"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </TabItem>
+                    <TabItem Header="Fortschritt">
+                        <ListBox ItemsSource="{Binding ProgressLines}" FontFamily="Consolas" FontSize="12"/>
+                    </TabItem>
+                </TabControl>
+            </DockPanel>
+
             <!-- Installationsfortschritt -->
             <DockPanel Grid.Row="1" Visibility="{Binding CurrentPage, Converter={StaticResource PageToVis}, ConverterParameter=Progress}" Margin="0,0,12,12">
                 <StackPanel DockPanel.Dock="Top">

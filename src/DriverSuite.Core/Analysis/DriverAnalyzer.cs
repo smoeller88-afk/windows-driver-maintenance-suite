@@ -168,7 +168,12 @@ public static class DriverAnalyzer
             else if (best.Version is not null && installedVersion is not null && best.Version > installedVersion && dateUnclear && best.Source != DriverSourceKind.WindowsUpdate)
             {
                 a.Status = DriverStatus.UpdateOptional;
-                a.Notes.Add("Höhere Versionsnummer, aber das Treiberdatum ist nicht neuer oder unbekannt. Bitte manuell prüfen.");
+                // Datumslage genau benennen: unbekannt ≠ "nicht neuer".
+                a.Notes.Add(best.Date is null
+                    ? "Höhere Versionsnummer gefunden; das Treiberdatum wird erst nach dem Download aus der INF bestätigt. Vorsichtshalber nur optional."
+                    : installedDate is null
+                        ? "Höhere Versionsnummer gefunden; das Datum des installierten Treibers ist unbekannt. Vorsichtshalber nur optional."
+                        : "Höhere Versionsnummer, aber das Treiberdatum ist nicht neuer als beim installierten Treiber. Bitte manuell prüfen.");
             }
             else if (genericToVendor || (best.Date is { } bd && installedDate is { } id && bd - id >= options.OutdatedThreshold))
             {

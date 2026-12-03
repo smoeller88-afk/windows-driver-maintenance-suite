@@ -165,6 +165,17 @@ public static class HealthCheck
 
     private static List<string> UpdateSuggestions(DeviceAnalysis a, bool offline)
     {
+        // Konsistent zur Analyse: ist eine automatische Installation blockiert (z. B. unsichere
+        // Hardwarezuordnung oder nur optionales Update), nicht zur direkten Installation raten,
+        // sondern den Grund nennen und eine bewusste manuelle Prüfung empfehlen.
+        if (!a.AutoInstallAllowed && a.AutoInstallBlockedReason is { Length: > 0 } reason)
+            return
+            [
+                "Dieses Update wird nicht automatisch installiert: " + reason,
+                "Vor einer manuellen Installation die Hardwarezuordnung prüfen und möglichst den passenden Originaltreiber des Geräteherstellers verwenden.",
+                "Vor jeder Treiberänderung wird der bisherige Treiber automatisch gesichert – ein Rückgängigmachen bleibt möglich.",
+            ];
+
         var list = new List<string>();
         if (offline)
             list.Add("Offline-Modus aktiv: Update aus dem lokalen Archiv oder einer Sicherung einspielen.");

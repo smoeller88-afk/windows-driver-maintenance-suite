@@ -18,7 +18,7 @@ using Microsoft.Win32;
 
 namespace DriverSuite.App.ViewModels;
 
-public enum Page { Dashboard, Hardware, Drivers, Health, Reinstall, UsbRestore, Progress, History, Logs, Settings }
+public enum Page { Dashboard, Hardware, Drivers, Health, Software, WindowsUpdates, Reinstall, UsbRestore, Progress, History, Logs, Settings }
 
 public enum DriverFilter { All, NeedsAction, Missing, Faulty, Outdated, Updates, Uncertain }
 
@@ -41,6 +41,8 @@ public sealed partial class MainViewModel : ObservableObject
         HardwareView.SortDescriptions.Add(new SortDescription(nameof(DeviceRowViewModel.CategoryKind), ListSortDirection.Ascending));
         Reinstall = new ReinstallViewModel(service);
         Health = new HealthViewModel(service);
+        Software = new SoftwareViewModel(service);
+        WindowsUpdates = new WindowsUpdateViewModel(service);
         _service.Log.EntryWritten += e => Application.Current?.Dispatcher.BeginInvoke(() =>
         {
             LogEntries.Insert(0, e);
@@ -54,6 +56,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public ReinstallViewModel Reinstall { get; }
     public HealthViewModel Health { get; }
+    public SoftwareViewModel Software { get; }
+    public WindowsUpdateViewModel WindowsUpdates { get; }
 
     public IReadOnlyList<NavEntry> Navigation { get; } =
     [
@@ -61,6 +65,8 @@ public sealed partial class MainViewModel : ObservableObject
         new(Page.Hardware, "Hardwareübersicht", ""),
         new(Page.Drivers, "Treiberverwaltung", ""),
         new(Page.Health, "PC Health Check", ""),
+        new(Page.Software, "Software", ""),
+        new(Page.WindowsUpdates, "Windows-Updates", ""),
         new(Page.Progress, "Installationsfortschritt", ""),
         new(Page.History, "Updatehistorie", ""),
         new(Page.Logs, "Protokolle", ""),

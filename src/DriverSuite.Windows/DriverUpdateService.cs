@@ -307,5 +307,42 @@ public sealed class DriverUpdateService : IDisposable
         return Core.Health.HealthCheck.Evaluate(analyses, state, availability, Settings.OfflineMode);
     }
 
+    // ---------- Phase 4: Softwareverwaltung ----------
+    private Software.WingetService? _winget;
+    private Software.WingetService Winget => _winget ??= new Software.WingetService(_log);
+
+    public bool WingetAvailable => Software.WingetService.IsAvailable;
+
+    /// <summary>Liest installierte Programme (Registry) und reichert sie mit winget-Ids an.</summary>
+    public async Task<IReadOnlyList<Core.Software.InstalledApp>> GetInstalledSoftwareAsync(CancellationToken ct)
+    {
+        var apps = await Task.Run(Software.InstalledSoftwareProvider.Read, ct);
+        if (!Settings.OfflineMode && WingetAvailable)
+        {
+            try { apps = Core.Software.SoftwareInventory.EnrichWithWinget(apps, await Winget.ListAsync(ct)); } catch { }
+        }
+        return apps;
+    }
+
+    /// <summary>Verfügbare Programm-Updates über winget. Im Offline-Modus leer.</summary>
+    public Task<IReadOnlyList<Core.Software.AppUpdate>> GetSoftwareUpdatesAsync(CancellationToken ct) =>
+        Settings.OfflineMode ? Task.FromResult<IReadOnlyList<Core.Software.AppUpdate>>([]) : Winget.GetUpgradesAsync(ct);
+
+    public Task<(bool Success, string Message)> UpgradeSoftwareAsync(string id, CancellationToken ct) => Winget.UpgradeAsync(id, ct);
+
+    // ---------- Phase 4: Windows-Updates ----------
+    private Software.WindowsUpdateManager? _wu;
+    private Software.WindowsUpdateManager Wu => _wu ??= new Software.WindowsUpdateManager(_log);
+
+    public Task<IReadOnlyList<Core.WindowsUpdates.WindowsUpdateItem>> SearchWindowsUpdatesAsync(CancellationToken ct) => Wu.SearchAsync(ct);
+
+    /// <summary>Installiert Windows-Updates gemäß Plan. Funktionsupdates nur, wenn im Plan ausdrücklich freigegeben.</summary>
+    public async Task<Software.WuInstallSummary> InstallWindowsUpdatesAsync(IReadOnlyList<Core.WindowsUpdates.WindowsUpdateItem> all,
+        Core.WindowsUpdates.WindowsUpdateSelectionOptions options, IProgress<string>? progress, CancellationToken ct)
+    {
+        var plan = Core.WindowsUpdates.WindowsUpdatePlanner.Plan(all, options);
+        return await Wu.InstallAsync(plan.ToInstall, progress, ct);
+    }
+
     public void Dispose() => _http.Dispose();
 }

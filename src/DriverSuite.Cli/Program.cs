@@ -5,6 +5,8 @@ using DriverSuite.Core.Archive;
 using DriverSuite.Core.Backup;
 using DriverSuite.Core.Hardware;
 using DriverSuite.Core.Health;
+using DriverSuite.Core.Software;
+using DriverSuite.Core.WindowsUpdates;
 using DriverSuite.Core.Inf;
 using DriverSuite.Core.Install;
 using DriverSuite.Core.Logging;
@@ -70,6 +72,9 @@ internal static class Program
                 "list-backups" => await ListBackupsAsync(service, cts.Token),
                 "export-drivers" => await ExportDriversAsync(service, args, cts.Token),
                 "import-drivers" => await ImportDriversAsync(args, cts.Token),
+                "software" => await SoftwareAsync(service, args, cts.Token),
+                "update-software" => await UpdateSoftwareAsync(service, args, cts.Token),
+                "winupdate" => await WinUpdateAsync(service, args, cts.Token),
                 "verify" => Verify(args),
                 "inf" => ShowInf(args),
                 _ => Unknown(args[0]),
@@ -282,6 +287,83 @@ internal static class Program
         return report.AnyProblem ? 6 : 0;
     }
 
+    private static async Task<int> SoftwareAsync(DriverUpdateService service, string[] args, CancellationToken ct)
+    {
+        Console.WriteLine("Lese installierte Programme …");
+        var apps = await service.GetInstalledSoftwareAsync(ct);
+        var shown = apps.Where(a => Has(args, "--all") || !a.IsSystemComponent).ToList();
+        Console.WriteLine($"{shown.Count} Programme ({apps.Count - shown.Count} Systemkomponenten ausgeblendet; --all zeigt alle):");
+        foreach (var a in shown.Take(Has(args, "--all") ? int.MaxValue : 200))
+            Console.WriteLine($"  {a.Name}  {a.Version}  [{a.Publisher}]{(a.Source == SoftwareSource.Winget ? "  winget:" + a.Id : "")}");
+
+        if (!service.WingetAvailable) { Console.WriteLine("\nHinweis: winget (Windows-Paket-Manager) nicht gefunden – keine Update-Prüfung möglich."); return 0; }
+        if (service.Settings.OfflineMode) { Console.WriteLine("\nOffline-Modus: keine Update-Prüfung."); return 0; }
+        Console.WriteLine("\nSuche verfügbare Programm-Updates (winget) …");
+        var upd = await service.GetSoftwareUpdatesAsync(ct);
+        Console.WriteLine($"{upd.Count} Update(s) verfügbar:");
+        foreach (var u in upd) Console.WriteLine($"  {u.Name}  {u.CurrentVersion} → {u.AvailableVersion}  ({u.Id})");
+        return upd.Count > 0 ? 3 : 0;
+    }
+
+    private static async Task<int> UpdateSoftwareAsync(DriverUpdateService service, string[] args, CancellationToken ct)
+    {
+        if (!service.WingetAvailable) { Console.Error.WriteLine("winget ist nicht verfügbar."); return 2; }
+        var id = Values(args, "--id").FirstOrDefault();
+        var updates = await service.GetSoftwareUpdatesAsync(ct);
+        var targets = id is not null ? updates.Where(u => string.Equals(u.Id, id, StringComparison.OrdinalIgnoreCase)).ToList()
+                     : Has(args, "--all") ? updates.Where(u => u.CanAutoUpdate).ToList()
+                     : [];
+        if (targets.Count == 0) { Console.WriteLine("Keine passenden Updates. Nutzen Sie --id <winget-Id> oder --all."); return 0; }
+
+        Console.WriteLine($"{targets.Count} Programm(e) werden über winget aktualisiert:");
+        foreach (var t in targets) Console.WriteLine($"  {t.Name}  {t.CurrentVersion} → {t.AvailableVersion}");
+        if (!Has(args, "--yes")) { Console.Write("Fortfahren? [j/N] "); if (!string.Equals(Console.ReadLine()?.Trim(), "j", StringComparison.OrdinalIgnoreCase)) return 0; }
+
+        int ok = 0;
+        foreach (var t in targets)
+        {
+            Console.WriteLine($"→ {t.Name} …");
+            var (success, msg) = await service.UpgradeSoftwareAsync(t.Id, ct);
+            Console.WriteLine($"   {(success ? "OK" : "FEHLER")}: {msg}");
+            if (success) ok++;
+        }
+        Console.WriteLine($"{ok} von {targets.Count} aktualisiert.");
+        return ok == targets.Count ? 0 : 6;
+    }
+
+    private static async Task<int> WinUpdateAsync(DriverUpdateService service, string[] args, CancellationToken ct)
+    {
+        if (service.Settings.OfflineMode) { Console.WriteLine("Offline-Modus: Windows-Update-Suche nicht möglich."); return 0; }
+        Console.WriteLine("Suche Windows-Updates (kann einige Minuten dauern) …");
+        var updates = await service.SearchWindowsUpdatesAsync(ct);
+        Console.WriteLine($"\n{updates.Count} Update(s) gefunden:");
+        foreach (var u in updates)
+            Console.WriteLine($"  [{u.KindLabel}]{(u.IsSecurity ? " (Sicherheit)" : "")}{(u.IsOptional ? " (optional)" : "")}{(u.RequiresConsent ? " (Zustimmung nötig)" : "")}  {u.Title}  {Size(u.SizeBytes)}");
+
+        if (!Has(args, "--install")) return updates.Count > 0 ? 3 : 0;
+
+        var options = new WindowsUpdateSelectionOptions
+        {
+            SecurityOnly = Has(args, "--security-only"),
+            IncludeOptional = Has(args, "--include-optional"),
+            IncludeFeatureUpdates = Has(args, "--feature"),
+        };
+        var plan = WindowsUpdatePlanner.Plan(updates, options);
+        Console.WriteLine($"\n{plan.ToInstall.Count} Update(s) werden installiert ({Size(plan.TotalDownloadBytes)}).");
+        if (plan.NeedsConsent.Count > 0) Console.WriteLine($"{plan.NeedsConsent.Count} Funktionsupdate(s) übersprungen (nur mit --feature und Zustimmung).");
+        if (plan.ToInstall.Count == 0) return 0;
+        if (!Has(args, "--yes")) { Console.Write("Installieren? [j/N] "); if (!string.Equals(Console.ReadLine()?.Trim(), "j", StringComparison.OrdinalIgnoreCase)) return 0; }
+        if (!ElevatedAgent.IsElevated) Console.WriteLine("Hinweis: Für die Installation werden Administratorrechte benötigt.");
+
+        var summary = await service.InstallWindowsUpdatesAsync(updates, options, new Progress<string>(s => Console.WriteLine("  · " + s)), ct);
+        foreach (var it in summary.Items) Console.WriteLine($"  {(it.Success ? "OK" : "FEHLER")}: {it.Title} – {it.Message}");
+        Console.WriteLine($"{summary.Installed} von {plan.ToInstall.Count} installiert.");
+        if (summary.AnyRebootRequired) Console.WriteLine("Ein Neustart ist erforderlich. Bitte selbst neu starten.");
+        return summary.Installed == plan.ToInstall.Count ? 0 : 6;
+    }
+
+    private static string Size(long bytes) => bytes <= 0 ? "" : $"{bytes / (1024.0 * 1024):0.#} MB";
+
     private static string? FindLauncher()
     {
         var dir = AppContext.BaseDirectory;
@@ -377,6 +459,10 @@ internal static class Program
           list-backups                                     Vorhandene Treibersicherungen suchen und Integrität prüfen
           export-drivers --from ordner --out archiv.zip    Treiberpakete als portables Archiv (mit Prüfsummen) exportieren
           import-drivers --archive archiv.zip [--into ord] Treiberpakete aus einem Archiv prüfen und importieren
+          software [--all]                                 Installierte Programme und verfügbare Updates (winget) anzeigen
+          update-software [--id Id | --all] [--yes]        Programme über winget aktualisieren
+          winupdate [--install] [--security-only]          Windows-Updates suchen/installieren (Funktionsupdates nur mit --feature)
+                    [--include-optional] [--feature] [--yes]
           verify   treiber.inf                            Signatur und Integrität eines Treiberpakets prüfen
           inf      treiber.inf                            Unterstützte Hardware-IDs eines Pakets für dieses Windows anzeigen
         """);

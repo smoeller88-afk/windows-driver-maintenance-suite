@@ -5,19 +5,10 @@
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
         <ResourceDictionary>
-            <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
-            <SolidColorBrush x:Key="WindowBg" Color="#F3F3F3"/>
-            <SolidColorBrush x:Key="CardBg" Color="#FFFFFF"/>
-            <SolidColorBrush x:Key="CardBorder" Color="#E5E5E5"/>
-            <SolidColorBrush x:Key="NavBg" Color="#EBEBEB"/>
-            <SolidColorBrush x:Key="Accent" Color="#005FB8"/>
-            <SolidColorBrush x:Key="AccentHover" Color="#1975C5"/>
-            <SolidColorBrush x:Key="TextPrimary" Color="#1B1B1B"/>
-            <SolidColorBrush x:Key="TextSecondary" Color="#5F5F5F"/>
-            <SolidColorBrush x:Key="Danger" Color="#C42B1C"/>
-            <SolidColorBrush x:Key="Warning" Color="#9D5D00"/>
-            <SolidColorBrush x:Key="Success" Color="#0F7B0F"/>
-            <SolidColorBrush x:Key="Info" Color="#6B2FA0"/>
+            <!-- Standarddesign; wird zur Laufzeit durch ThemeManager ausgetauscht (Index 0). -->
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Windows11.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
 
             <BooleanToVisibilityConverter x:Key="BoolToVis"/>
             <conv:InverseBoolToVisibilityConverter x:Key="InvBoolToVis"/>
@@ -27,13 +18,18 @@
             <conv:NullToVisibilityConverter x:Key="NullToVis"/>
 
             <Style TargetType="Window">
-                <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+                <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
+                <Setter Property="FontSize" Value="{DynamicResource BaseFontSize}"/>
+                <Setter Property="Background" Value="{DynamicResource WindowBg}"/>
+            </Style>
+            <Style TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
             </Style>
             <Style x:Key="Card" TargetType="Border">
-                <Setter Property="Background" Value="{StaticResource CardBg}"/>
-                <Setter Property="BorderBrush" Value="{StaticResource CardBorder}"/>
+                <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}"/>
                 <Setter Property="BorderThickness" Value="1"/>
-                <Setter Property="CornerRadius" Value="8"/>
+                <Setter Property="CornerRadius" Value="{DynamicResource CardRadius}"/>
                 <Setter Property="Padding" Value="16"/>
                 <Setter Property="Margin" Value="0,0,12,12"/>
             </Style>
@@ -41,29 +37,31 @@
                 <Setter Property="FontSize" Value="26"/>
                 <Setter Property="FontWeight" Value="SemiBold"/>
                 <Setter Property="Margin" Value="0,0,0,4"/>
-                <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
             </Style>
             <Style x:Key="SectionTitle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="16"/>
                 <Setter Property="FontWeight" Value="SemiBold"/>
                 <Setter Property="Margin" Value="0,0,0,8"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
             </Style>
             <Style x:Key="Muted" TargetType="TextBlock">
-                <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
                 <Setter Property="TextWrapping" Value="Wrap"/>
             </Style>
             <Style TargetType="Button">
                 <Setter Property="Padding" Value="14,6"/>
                 <Setter Property="Margin" Value="0,0,8,0"/>
                 <Setter Property="MinHeight" Value="32"/>
-                <Setter Property="Background" Value="#FBFBFB"/>
-                <Setter Property="BorderBrush" Value="#D0D0D0"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                <Setter Property="Background" Value="{DynamicResource ButtonBg}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorder}"/>
                 <Setter Property="Cursor" Value="Hand"/>
             </Style>
             <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                <Setter Property="Background" Value="{StaticResource Accent}"/>
-                <Setter Property="Foreground" Value="White"/>
-                <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+                <Setter Property="Background" Value="{DynamicResource Accent}"/>
+                <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
                 <Setter Property="FontWeight" Value="SemiBold"/>
                 <Style.Triggers>
                     <Trigger Property="IsEnabled" Value="False">
@@ -80,6 +78,7 @@
                 <Setter Property="Padding" Value="12,9"/>
                 <Setter Property="Margin" Value="4,1"/>
                 <Setter Property="FontSize" Value="14"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ListBoxItem">
@@ -88,10 +87,10 @@
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Bd" Property="Background" Value="#E0E0E0"/>
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NavHover}"/>
                                 </Trigger>
                                 <Trigger Property="IsSelected" Value="True">
-                                    <Setter TargetName="Bd" Property="Background" Value="#D6E4F5"/>
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NavSelected}"/>
                                     <Setter Property="FontWeight" Value="SemiBold"/>
                                 </Trigger>
                             </ControlTemplate.Triggers>
@@ -104,9 +103,10 @@
                 <Setter Property="IsReadOnly" Value="True"/>
                 <Setter Property="HeadersVisibility" Value="Column"/>
                 <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-                <Setter Property="HorizontalGridLinesBrush" Value="#EEEEEE"/>
-                <Setter Property="Background" Value="White"/>
-                <Setter Property="BorderBrush" Value="{StaticResource CardBorder}"/>
+                <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource GridLines}"/>
+                <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}"/>
                 <Setter Property="RowHeaderWidth" Value="0"/>
                 <Setter Property="SelectionMode" Value="Single"/>
                 <Setter Property="CanUserAddRows" Value="False"/>

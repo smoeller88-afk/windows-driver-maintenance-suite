@@ -31,4 +31,25 @@ public class OfflineModeTests
         }
         finally { if (File.Exists(path)) File.Delete(path); }
     }
+
+    [Theory]
+    [InlineData(AppTheme.Windows11)]
+    [InlineData(AppTheme.Admin)]
+    [InlineData(AppTheme.Simple)]
+    public void ThemeRoundTripsThroughJson(AppTheme theme)
+    {
+        var path = Path.Combine(Path.GetTempPath(), "ds-theme-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            new AppSettings { Theme = theme }.Save(path);
+            Assert.Equal(theme, AppSettings.Load(path).Theme);
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [Fact]
+    public void DefaultThemeIsWindows11()
+    {
+        Assert.Equal(AppTheme.Windows11, new AppSettings().Theme);
+    }
 }

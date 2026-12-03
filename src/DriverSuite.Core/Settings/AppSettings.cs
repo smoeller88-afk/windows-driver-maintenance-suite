@@ -3,6 +3,16 @@ using System.Text.Json.Serialization;
 
 namespace DriverSuite.Core.Settings;
 
+public enum AppTheme
+{
+    /// <summary>Modernes Windows-11-Design (hell).</summary>
+    Windows11,
+    /// <summary>Professionelles IT-Administrator-Design (dunkel, dicht).</summary>
+    Admin,
+    /// <summary>Einfaches Benutzerdesign (große Schrift, klare Farben).</summary>
+    Simple,
+}
+
 public enum InstallMode
 {
     /// <summary>Vor jeder Installation nachfragen (Standard).</summary>
@@ -16,6 +26,8 @@ public enum InstallMode
 public sealed class AppSettings
 {
     public InstallMode InstallMode { get; set; } = InstallMode.AskEveryTime;
+    /// <summary>Gewähltes Oberflächendesign.</summary>
+    public AppTheme Theme { get; set; } = AppTheme.Windows11;
     /// <summary>Offline-Modus: keine Online-Quellen (Windows Update, Katalog, Downloads). Nur lokale Archive/Sicherungen.</summary>
     public bool OfflineMode { get; set; }
     public bool UseWindowsUpdate { get; set; } = true;

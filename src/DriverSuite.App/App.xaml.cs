@@ -38,6 +38,7 @@ public partial class App : Application
 
         _log.Info(LogCategory.General, $"DriverSuite gestartet ({(paths.IsPortable ? "portabel" : "installiert")}), Daten: {paths.DataRoot}");
         var settings = AppSettings.Load(paths.SettingsFile);
+        ThemeManager.Apply(settings.Theme);
         var service = new DriverUpdateService(paths, settings, _log);
         var vm = new ViewModels.MainViewModel(service);
         var window = new MainWindow { DataContext = vm };

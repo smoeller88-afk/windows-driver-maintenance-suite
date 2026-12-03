@@ -18,7 +18,7 @@ using Microsoft.Win32;
 
 namespace DriverSuite.App.ViewModels;
 
-public enum Page { Dashboard, Hardware, Drivers, Health, Software, WindowsUpdates, Reinstall, UsbRestore, Progress, History, Logs, Settings }
+public enum Page { Dashboard, Hardware, Drivers, Health, Software, WindowsUpdates, Reinstall, UsbRestore, Downloads, Progress, History, Logs, Settings }
 
 public enum DriverFilter { All, NeedsAction, Missing, Faulty, Outdated, Updates, Uncertain }
 
@@ -43,6 +43,7 @@ public sealed partial class MainViewModel : ObservableObject
         Health = new HealthViewModel(service);
         Software = new SoftwareViewModel(service);
         WindowsUpdates = new WindowsUpdateViewModel(service);
+        Downloads = new DownloadsViewModel(service);
         _service.Log.EntryWritten += e => Application.Current?.Dispatcher.BeginInvoke(() =>
         {
             LogEntries.Insert(0, e);
@@ -58,6 +59,7 @@ public sealed partial class MainViewModel : ObservableObject
     public HealthViewModel Health { get; }
     public SoftwareViewModel Software { get; }
     public WindowsUpdateViewModel WindowsUpdates { get; }
+    public DownloadsViewModel Downloads { get; }
 
     public IReadOnlyList<NavEntry> Navigation { get; } =
     [
@@ -67,6 +69,9 @@ public sealed partial class MainViewModel : ObservableObject
         new(Page.Health, "PC Health Check", ""),
         new(Page.Software, "Software", ""),
         new(Page.WindowsUpdates, "Windows-Updates", ""),
+        new(Page.Reinstall, "Neuinstallation", ""),
+        new(Page.UsbRestore, "USB-Wiederherstellung", ""),
+        new(Page.Downloads, "Downloads", ""),
         new(Page.Progress, "Installationsfortschritt", ""),
         new(Page.History, "Updatehistorie", ""),
         new(Page.Logs, "Protokolle", ""),
@@ -312,7 +317,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ---------- Einstellungen ----------
     public IReadOnlyList<InstallMode> InstallModes { get; } = Enum.GetValues<InstallMode>();
+    public IReadOnlyList<AppTheme> Themes { get; } = Enum.GetValues<AppTheme>();
     [ObservableProperty] private InstallMode _settingInstallMode;
+    [ObservableProperty] private AppTheme _settingTheme;
+    partial void OnSettingThemeChanged(AppTheme value) => ThemeManager.Apply(value);  // Vorschau sofort
     [ObservableProperty] private bool _settingOfflineMode;
     [ObservableProperty] private bool _settingUseWindowsUpdate;
     [ObservableProperty] private bool _settingUseCatalog;
@@ -328,6 +336,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var s = _service.Settings;
         SettingInstallMode = s.InstallMode;
+        SettingTheme = s.Theme;
         SettingOfflineMode = s.OfflineMode;
         SettingUseWindowsUpdate = s.UseWindowsUpdate;
         SettingUseCatalog = s.UseMicrosoftUpdateCatalog;
@@ -345,6 +354,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var s = _service.Settings;
         s.InstallMode = SettingInstallMode;
+        s.Theme = SettingTheme;
         s.OfflineMode = SettingOfflineMode;
         s.UseWindowsUpdate = SettingUseWindowsUpdate;
         s.UseMicrosoftUpdateCatalog = SettingUseCatalog;

@@ -1,10 +1,15 @@
-# Offene Punkte und bekannte Grenzen (Stand Phase 4)
+# Offene Punkte und bekannte Grenzen (Stand Phase 5)
 
 ## Nicht in der Entwicklungsumgebung testbar
 - Alle Windows-spezifischen Teile (SetupAPI, WMI, WinVerifyTrust, pnputil inkl. `/export-driver`, Windows Update Agent,
-  UAC-Hilfsprozess, WPF-Oberfläche, eigenständiger USB-Starter `Wiederherstellung_Starten.exe`, Systemzustands-Erfassung,
+  UAC-Hilfsprozess, WPF-Oberfläche inkl. der drei Designs, eigenständiger USB-Starter, Systemzustands-Erfassung,
   Registry-Software-Erkennung, winget-Aufrufe) wurden **kompiliert, aber nicht ausgeführt**. Die Entwicklungsumgebung ist
-  Linux. Abnahme laut `TESTANLEITUNG_PHASE1.md` … `TESTANLEITUNG_PHASE4.md`.
+  Linux. Abnahme laut `TESTANLEITUNG_PHASE1.md` … `TESTANLEITUNG_PHASE5.md`.
+- **MSI-Installer**: Das WiX-Toolset unterstützt offiziell nur Windows; die MSI ließ sich in der Linux-Cloud nicht
+  erzeugen. Die vollständige Installer-Quelle und ein Build-Skript sind enthalten (`installer/`), die MSI wird auf Windows
+  gebaut. Die portable App und der USB-Starter werden dagegen direkt von `build.sh`/`build.ps1` erzeugt.
+- Die drei Designs sind als ResourceDictionaries umgesetzt und werden zur Laufzeit per DynamicResource umgeschaltet; die
+  tatsächliche Darstellung ist auf echter Hardware noch zu prüfen.
 - Die plattformneutrale Logik (INF-Abgleich, Sicherung/Prüfsummen, Wiederherstellungs-/Update-Planer, Hardware-Vergleich,
   PC-Health-Check, Treiberpaket-Import/-Export, Sicherungsinventar, winget-Ausgabe-Parser, Windows-Update-Klassifizierung)
   ist auf Linux per Unit-Tests abgesichert (129 Tests grün).
@@ -25,7 +30,9 @@
 - **Firmware/BIOS**: wird erkannt und markiert, aber in Phase 1 bewusst nicht installiert (erst mit eigenem Zustimmungsdialog).
 - **Bekannte Kompatibilitätsprobleme** einzelner Treiber: Windows Update berücksichtigt Microsofts Sperrlisten bereits;
   eine eigene Datenbank gibt es noch nicht.
-- **Drei Designs, Installer (MSI/MSIX)**: Phase 5.
+- **Drei Designs, vollständige Oberfläche, Installer**: in Phase 5 umgesetzt (umschaltbare Designs Windows11/Admin/Simple,
+  Downloadübersicht, vollständige Navigation, WiX-MSI-Projekt + portable App + USB-Starter, Bedienungsanleitung). MSIX
+  kann aus denselben Dateien auf Windows erzeugt werden (nicht enthalten; MSI deckt die Installer-Vorgabe ab).
 - **Treibersicherung/Neuinstallations-Assistent/USB-Starter**: in Phase 2 umgesetzt (Vollsicherung, Netzwerk-Notfallpaket,
   SHA-256-Integritätsprüfung, Wiederherstellungsplaner, eigenständiger `Wiederherstellung_Starten.exe`). Noch offen: Abnahme
   auf echter Hardware sowie ein echter USB-Durchlauf nach einer Windows-Neuinstallation.

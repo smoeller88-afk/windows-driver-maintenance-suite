@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Manifest baseLocation="downloads.dell.com" version="24.03.15" xmlns="openmanage/cm/dm">
+  <SoftwareComponent schemaVersion="2.0" releaseID="ABC12" vendorVersion="27.20.100.8853" dellVersion="A05" dateTime="2024-03-15T00:00:00" hashMD5="0123abcd456789" size="123456" path="FOLDER/intel-uhd.exe">
+    <Name><Display lang="en">Intel UHD Graphics Driver</Display></Name>
+    <ComponentType value="DRVR"><Display lang="en">Driver</Display></ComponentType>
+    <Category value="VI"><Display lang="en">Video</Display></Category>
+    <SupportedDevices>
+      <Device componentID="100"><Display lang="en">Intel UHD</Display><PnPID>PCI\VEN_8086&amp;DEV_9A60</PnPID></Device>
+    </SupportedDevices>
+    <SupportedSystems>
+      <Brand key="4"><Display lang="en">Latitude</Display>
+        <Model systemID="0ABF"><Display lang="en">Latitude 5420</Display></Model>
+      </Brand>
+    </SupportedSystems>
+    <SupportedOperatingSystems><OperatingSystem osCode="Windows11" osVendor="Microsoft"><Display>Windows 11</Display></OperatingSystem></SupportedOperatingSystems>
+  </SoftwareComponent>
+  <SoftwareComponent schemaVersion="2.0" releaseID="BIOS1" vendorVersion="1.20.0" dateTime="2024-01-10T00:00:00" hashMD5="beefbeef" size="999" path="FOLDER/bios.exe">
+    <Name><Display lang="en">Dell Inc. BIOS</Display></Name>
+    <ComponentType value="BIOS"><Display lang="en">BIOS</Display></ComponentType>
+    <SupportedSystems><Brand><Model systemID="0ABF"><Display>Latitude 5420</Display></Model></Brand></SupportedSystems>
+  </SoftwareComponent>
+  <SoftwareComponent schemaVersion="2.0" releaseID="RLT01" vendorVersion="6.0.9239.1" dateTime="2024-02-01T00:00:00" hashMD5="cafecafe" size="500" path="FOLDER/realtek-audio.exe">
+    <Name><Display lang="en">Realtek Audio Driver</Display></Name>
+    <ComponentType value="DRVR"><Display lang="en">Driver</Display></ComponentType>
+    <Category value="AU"><Display lang="en">Audio</Display></Category>
+    <SupportedDevices>
+      <Device componentID="200"><PnPID>HDAUDIO\VEN_10EC&amp;DEV_0256</PnPID></Device>
+    </SupportedDevices>
+    <SupportedSystems><Brand><Model systemID="0C01"><Display>OptiPlex 7090</Display></Model></Brand></SupportedSystems>
+  </SoftwareComponent>
+</Manifest>

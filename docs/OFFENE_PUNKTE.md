@@ -23,10 +23,15 @@
   Windows-PC abgerufenen Antworten getestet.
 
 ## Funktional offen
-- **Herstellerkataloge** (Dell Command Update-Katalog, HP SoftPaq/HPIA, Lenovo-Kataloge, Intel/AMD/NVIDIA): noch nicht angebunden.
-  Diese Hersteller verteilen Treiber in EXE-Installern mit eigenen Silent-Parametern; sie werden in einer späteren Phase
-  über ihre offiziellen, maschinenlesbaren Kataloge eingebunden – nur dort, wo eine unbeaufsichtigte Installation offiziell
-  dokumentiert ist. Bis dahin werden nur INF-basierte Pakete (Windows Update, Katalog, lokale Archive) installiert.
+- **Herstellerkataloge** (Stand/Details in `docs/HERSTELLERQUELLEN.md`): **Dell** ist über den offiziellen,
+  maschinenlesbaren Katalog (CatalogPC) angebunden (Fund + Abgleich über Modell/Hardware-ID + offizielle Download-URL).
+  Dell-/Herstellerpakete sind **EXE-Installer** und werden in dieser Version **nicht unbeaufsichtigt** ausgeführt,
+  sondern mit offizieller Download-Quelle angeboten; die unbeaufsichtigte Installation (Silent-Switches/INF-Extraktion)
+  ist auf echter Hardware zu verifizieren. **Intel/AMD/NVIDIA/HP/Lenovo**: bewusst **nicht geraten** – es gibt keine
+  stabile, offiziell dokumentierte Hardware-ID→INF-Schnittstelle für eine unbeaufsichtigte Installation; stattdessen
+  wird die offizielle Supportseite angeboten (ehrliche Einordnung in `VendorSupportInfo`). Das Abrufen/Entpacken des
+  Dell-CAB ist Windows-spezifisch und auf echter Hardware zu verifizieren; die Parser-/Abgleichlogik ist plattformneutral
+  per Unit-Test abgesichert.
 - **Firmware/BIOS**: wird erkannt und markiert, aber in Phase 1 bewusst nicht installiert (erst mit eigenem Zustimmungsdialog).
 - **Bekannte Kompatibilitätsprobleme** einzelner Treiber: Windows Update berücksichtigt Microsofts Sperrlisten bereits;
   eine eigene Datenbank gibt es noch nicht.

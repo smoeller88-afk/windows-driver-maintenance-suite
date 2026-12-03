@@ -80,11 +80,23 @@ public sealed class DriverUpdateService : IDisposable
         var list = new List<IDriverSource>();
         if (Settings.EffectiveUseWindowsUpdate) list.Add(new WindowsUpdateDriverSource());
         if (Settings.EffectiveUseMicrosoftUpdateCatalog) list.Add(new MicrosoftUpdateCatalogSource(_http, Settings.MaxCatalogQueries));
+        if (Settings.EffectiveUseVendorCatalogs)
+        {
+            var catalogs = BuildVendorCatalogs();
+            if (catalogs.Count > 0) list.Add(new Core.Sources.Vendor.VendorCatalogSource(_http, catalogs));
+        }
         if (Settings.UseLocalRepositories)
             foreach (var f in Settings.LocalRepositoryFolders.Where(Directory.Exists))
                 list.Add(new LocalRepositorySource(f));
         return list;
     }
+
+    /// <summary>Offizielle Hersteller-/OEM-Kataloge, die für dieses System zuständig sind.</summary>
+    private IReadOnlyList<Core.Sources.Vendor.IVendorCatalog> BuildVendorCatalogs() =>
+    [
+        new Sources.DellCommandUpdateCatalog(Path.Combine(_paths.Downloads, "Herstellerkataloge", "Dell")),
+        // Weitere OEM-Kataloge (Lenovo/HP) folgen nach Verifikation auf echter Hardware – siehe docs/HERSTELLERQUELLEN.md.
+    ];
 
     public async Task<AnalysisResult> AnalyzeAsync(ScanResult scan, IProgress<string>? status, CancellationToken ct)
     {
@@ -187,6 +199,18 @@ public sealed class DriverUpdateService : IDisposable
                             break;
                         }
                         prepared.Add(new(a, NewTask(a, c, confirm.InfPath, confirm.Package.Version?.ToString(), confirm.Package.Date), $"Bereit – {pkgSig.Message}"));
+                        break;
+                    }
+
+                    case DriverSourceKind.Vendor:
+                    {
+                        // Herstellerkataloge liefern EXE-Installer. Diese werden in dieser Version bewusst NICHT
+                        // unbeaufsichtigt ausgeführt (Sicherheit, auf echter Hardware noch nicht verifiziert),
+                        // sondern dem Benutzer mit offizieller Download-Quelle angeboten. Siehe docs/HERSTELLERQUELLEN.md.
+                        var art = c.VendorInstaller == Core.Sources.Vendor.VendorInstallerKind.Inf ? "INF-Paket" : "Hersteller-Installer (EXE)";
+                        _log.Info(LogCategory.DriverSearch, $"Herstellertreiber gefunden ({c.Provider}): {c.Title} {c.Version} – {c.DownloadUrl}");
+                        prepared.Add(new(a, null,
+                            $"Offizieller {c.Provider}-Treiber gefunden: {c.Title} {c.Version}. Dieses {art} wird in dieser Version nicht unbeaufsichtigt installiert – bitte über das offizielle Hersteller-Setup einspielen. Download: {c.DownloadUrl}"));
                         break;
                     }
 

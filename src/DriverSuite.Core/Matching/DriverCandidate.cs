@@ -68,6 +68,14 @@ public sealed class DriverCandidate
     public string? DownloadUrl { get; set; }
     public string? Sha256Base64 { get; set; }
     public string? Sha1Base64 { get; set; }
+    /// <summary>MD5 (hex) aus einem Herstellerkatalog, falls vorhanden (nur Integritätshinweis).</summary>
+    public string? Md5Hex { get; set; }
+    /// <summary>Art des Herstellerpakets (nur für Quelle "Vendor").</summary>
+    public Sources.Vendor.VendorInstallerKind? VendorInstaller { get; init; }
+    /// <summary>Offiziell dokumentierte Silent-Parameter eines Hersteller-EXE (sonst null).</summary>
+    public string? SilentInstallArgs { get; init; }
+    /// <summary>Offizielle Hersteller-/Supportseite zum Paket.</summary>
+    public string? InfoUrl { get; init; }
     public long? SizeBytes { get; init; }
     public IReadOnlyList<string> Products { get; init; } = [];
     public string? Classification { get; init; }

@@ -205,6 +205,42 @@
                 </Grid>
             </DockPanel>
 
+            <!-- PC Health Check -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding CurrentPage, Converter={StaticResource PageToVis}, ConverterParameter=Health}">
+                <StackPanel DataContext="{Binding Health}" Margin="0,0,12,12" MaxWidth="1000" HorizontalAlignment="Left">
+                    <TextBlock Text="PC Health Check" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,0,0,14" TextWrapping="Wrap" Text="{Binding Status}"/>
+                    <WrapPanel Margin="0,0,0,10">
+                        <Button Style="{StaticResource HeroButton}" Content="PC JETZT PRÜFEN" Command="{Binding RunCommand}" Margin="0,0,12,8"/>
+                        <Button Content="Bericht speichern (HTML)" Command="{Binding SaveReportCommand}" MinHeight="56" Margin="0,0,12,8"/>
+                        <Button Content="Treiberpakete exportieren" Command="{Binding ExportDriversCommand}" MinHeight="56" Margin="0,0,12,8"/>
+                        <Button Content="Treiberpakete importieren" Command="{Binding ImportDriversCommand}" MinHeight="56" Margin="0,0,0,8"/>
+                    </WrapPanel>
+                    <ProgressBar Height="8" IsIndeterminate="{Binding Indeterminate}" Margin="0,0,0,8" Visibility="{Binding Busy, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" Margin="0,0,0,10" TextWrapping="Wrap" Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
+                    <ItemsControl ItemsSource="{Binding Findings}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Card}" BorderThickness="0,0,0,0" Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Severity}" Foreground="{Binding Color}" FontSize="12" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="0,2,0,2" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                        <TextBlock Text="{Binding Suggestions}" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border Style="{StaticResource Card}" Margin="0,8,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Verlauf" Style="{StaticResource SectionTitle}"/>
+                            <ListBox ItemsSource="{Binding ProgressLines}" Height="140" BorderThickness="0" FontFamily="Consolas" FontSize="12"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
             <!-- Neuinstallations-Assistent: Sicherung erstellen -->
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="{Binding CurrentPage, Converter={StaticResource PageToVis}, ConverterParameter=Reinstall}">
                 <StackPanel DataContext="{Binding Reinstall}" Margin="0,0,12,12" MaxWidth="1000" HorizontalAlignment="Left">
@@ -367,7 +403,8 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Treiberquellen" Style="{StaticResource SectionTitle}"/>
-                            <CheckBox Content="Windows Update (verwendet die Windows-Update-Konfiguration bzw. Unternehmensrichtlinie)" IsChecked="{Binding SettingUseWindowsUpdate}" Margin="0,0,0,6"/>
+                            <CheckBox Content="Offline-Modus: keine Online-Quellen verwenden (nur lokale Archive und Sicherungen)" IsChecked="{Binding SettingOfflineMode}" Margin="0,0,0,10"/>
+                            <CheckBox Content="Windows Update (verwendet die Windows-Update-Konfiguration bzw. Unternehmensrichtlinie)" IsChecked="{Binding SettingUseWindowsUpdate}" IsEnabled="{Binding SettingOfflineMode, Converter={StaticResource InvBool}}" Margin="0,0,0,6"/>
                             <CheckBox Content="Microsoft Update-Katalog (catalog.update.microsoft.com)" IsChecked="{Binding SettingUseCatalog}" Margin="0,0,0,6"/>
                             <CheckBox Content="Lokale Treiberarchive (Ordner, USB-Stick, Netzlaufwerk – funktioniert offline)" IsChecked="{Binding SettingUseLocal}" Margin="0,0,0,6"/>
                             <ListBox ItemsSource="{Binding SettingRepositories}" SelectedItem="{Binding SelectedRepository}" Height="90" Margin="0,4,0,6"/>

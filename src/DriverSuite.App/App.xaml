@@ -21,6 +21,7 @@
 
             <BooleanToVisibilityConverter x:Key="BoolToVis"/>
             <conv:InverseBoolToVisibilityConverter x:Key="InvBoolToVis"/>
+            <conv:InverseBoolConverter x:Key="InvBool"/>
             <conv:PageToVisibilityConverter x:Key="PageToVis"/>
             <conv:StatusToBrushConverter x:Key="StatusBrush"/>
             <conv:NullToVisibilityConverter x:Key="NullToVis"/>

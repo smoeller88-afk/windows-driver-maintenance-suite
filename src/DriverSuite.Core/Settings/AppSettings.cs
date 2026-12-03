@@ -16,6 +16,8 @@ public enum InstallMode
 public sealed class AppSettings
 {
     public InstallMode InstallMode { get; set; } = InstallMode.AskEveryTime;
+    /// <summary>Offline-Modus: keine Online-Quellen (Windows Update, Katalog, Downloads). Nur lokale Archive/Sicherungen.</summary>
+    public bool OfflineMode { get; set; }
     public bool UseWindowsUpdate { get; set; } = true;
     public bool UseMicrosoftUpdateCatalog { get; set; } = true;
     public bool UseLocalRepositories { get; set; } = true;
@@ -28,6 +30,10 @@ public sealed class AppSettings
     public string? DownloadFolder { get; set; }
     public string? BackupFolder { get; set; }
     public int MaxCatalogQueries { get; set; } = 80;
+
+    /// <summary>Effektive Nutzung der Online-Quellen – im Offline-Modus immer false.</summary>
+    [JsonIgnore] public bool EffectiveUseWindowsUpdate => !OfflineMode && UseWindowsUpdate;
+    [JsonIgnore] public bool EffectiveUseMicrosoftUpdateCatalog => !OfflineMode && UseMicrosoftUpdateCatalog;
 
     private static readonly JsonSerializerOptions Options = new()
     {

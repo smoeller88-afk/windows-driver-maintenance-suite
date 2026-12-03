@@ -1,7 +1,10 @@
 using System.Runtime.Versioning;
 using System.Text;
 using DriverSuite.Core.Analysis;
+using DriverSuite.Core.Archive;
+using DriverSuite.Core.Backup;
 using DriverSuite.Core.Hardware;
+using DriverSuite.Core.Health;
 using DriverSuite.Core.Inf;
 using DriverSuite.Core.Install;
 using DriverSuite.Core.Logging;
@@ -47,7 +50,7 @@ internal static class Program
         var settings = AppSettings.Load(paths.SettingsFile);
         var repos = Values(args, "--repo");
         if (repos.Count > 0) { settings.LocalRepositoryFolders = repos; settings.UseLocalRepositories = true; }
-        if (Has(args, "--offline")) { settings.UseWindowsUpdate = false; settings.UseMicrosoftUpdateCatalog = false; }
+        if (Has(args, "--offline")) settings.OfflineMode = true;
         using var service = new DriverUpdateService(paths, settings, log);
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); Console.WriteLine("Abbruch angefordert …"); };
@@ -63,6 +66,10 @@ internal static class Program
                 "netbackup" => await BackupAsync(service, args.Append("--network-only").ToArray(), cts.Token),
                 "verify-backup" => await VerifyBackupAsync(args, cts.Token),
                 "restore" => await RestoreAsync(service, args, cts.Token),
+                "health" => await HealthAsync(service, args, cts.Token),
+                "list-backups" => await ListBackupsAsync(service, cts.Token),
+                "export-drivers" => await ExportDriversAsync(service, args, cts.Token),
+                "import-drivers" => await ImportDriversAsync(args, cts.Token),
                 "verify" => Verify(args),
                 "inf" => ShowInf(args),
                 _ => Unknown(args[0]),
@@ -205,6 +212,76 @@ internal static class Program
         return result.Installed == install.Count ? 0 : 6;
     }
 
+    private static async Task<int> HealthAsync(DriverUpdateService service, string[] args, CancellationToken ct)
+    {
+        var scan = await service.ScanAsync(ct);
+        PrintSystem(scan.System);
+        if (service.Settings.OfflineMode) Console.WriteLine("Offline-Modus: keine Online-Quellen, nur lokale Archive/Sicherungen.");
+        var status = new Progress<string>(s => Console.WriteLine("  · " + s));
+        var analysis = await service.AnalyzeAsync(scan, status, ct);
+        var report = await service.HealthCheckAsync(analysis.Analyses, status, ct);
+
+        Console.WriteLine();
+        Console.WriteLine(report.Headline);
+        Console.WriteLine($"Probleme: {report.CountOf(ProblemSeverity.Error)}  Hinweise: {report.CountOf(ProblemSeverity.Warning)}  Infos: {report.CountOf(ProblemSeverity.Info)}");
+        foreach (var f in report.Findings)
+        {
+            var tag = f.Severity switch { ProblemSeverity.Error => "[PROBLEM]", ProblemSeverity.Warning => "[HINWEIS]", _ => "[INFO]" };
+            Console.WriteLine($"\n{tag} {f.Title}");
+            Console.WriteLine($"  {f.Description}");
+            foreach (var s in f.Suggestions) Console.WriteLine($"   → {s}");
+        }
+
+        var html = Values(args, "--html").FirstOrDefault();
+        if (html is not null) { await File.WriteAllTextAsync(html, HealthReportHtml.Build(report), ct); Console.WriteLine("\nBericht: " + Path.GetFullPath(html)); }
+        return report.Overall == ProblemSeverity.Error ? 3 : 0;
+    }
+
+    private static async Task<int> ListBackupsAsync(DriverUpdateService service, CancellationToken ct)
+    {
+        Console.WriteLine("Suche vorhandene Treibersicherungen …");
+        var entries = await service.ScanBackupsAsync(new Progress<string>(s => Console.WriteLine("  · " + s)), ct);
+        if (entries.Count == 0) { Console.WriteLine("Keine Sicherung gefunden."); return 0; }
+        foreach (var e in entries)
+            Console.WriteLine($"  {(e.Intact ? "OK " : "DEFEKT")} [{e.Kind}] {e.CreatedAt:dd.MM.yyyy HH:mm} · {e.PackageCount} Paket(e) · {e.Root}{(e.Problem is null ? "" : " – " + e.Problem)}");
+        return entries.Any(e => !e.Intact) ? 6 : 0;
+    }
+
+    private static async Task<int> ExportDriversAsync(DriverUpdateService service, string[] args, CancellationToken ct)
+    {
+        var from = Values(args, "--from").FirstOrDefault() ?? service.Paths.Backups;
+        var outPath = Values(args, "--out").FirstOrDefault();
+        if (outPath is null) { Console.Error.WriteLine("--out \"archiv.zip\" fehlt."); return 2; }
+        if (!Directory.Exists(from)) { Console.Error.WriteLine("Quellordner fehlt: " + from); return 2; }
+
+        // Jeder Ordner mit genau einer INF ist ein Paket.
+        var sources = new List<ArchiveSource>();
+        foreach (var dir in Directory.EnumerateDirectories(from, "*", SearchOption.AllDirectories).Prepend(from))
+        {
+            var inf = Directory.EnumerateFiles(dir, "*.inf", SearchOption.TopDirectoryOnly).FirstOrDefault();
+            if (inf is null) continue;
+            sources.Add(new ArchiveSource(Path.GetFileName(dir.TrimEnd(Path.DirectorySeparatorChar)), dir, Path.GetFileName(inf)));
+        }
+        if (sources.Count == 0) { Console.Error.WriteLine("Keine Treiberpakete (INF) unter " + from + " gefunden."); return 2; }
+
+        var manifest = await DriverArchive.ExportAsync(sources, outPath, new Progress<string>(s => Console.WriteLine("  · " + s)), ct);
+        Console.WriteLine($"{manifest.Packages.Count} Paket(e) exportiert nach {Path.GetFullPath(outPath)}");
+        return 0;
+    }
+
+    private static async Task<int> ImportDriversAsync(string[] args, CancellationToken ct)
+    {
+        var archive = Values(args, "--archive").FirstOrDefault() ?? (args.Length > 1 && !args[1].StartsWith('-') ? args[1] : null);
+        if (archive is null) { Console.Error.WriteLine("--archive \"archiv.zip\" fehlt."); return 2; }
+        var into = Values(args, "--into").FirstOrDefault() ?? Path.Combine(Directory.GetCurrentDirectory(), "Treiberarchiv");
+
+        var report = await DriverArchive.ImportAsync(archive, into, new Progress<string>(s => Console.WriteLine("  · " + s)), ct);
+        foreach (var r in report.Results) Console.WriteLine($"  {r.Decision}: {r.Name} – {r.Reason}");
+        Console.WriteLine($"{report.ImportedCount} Paket(e) importiert nach {Path.GetFullPath(into)}");
+        Console.WriteLine("Hinweis: Diesen Ordner in den Einstellungen als lokales Treiberarchiv eintragen, dann ist er auch offline nutzbar.");
+        return report.AnyProblem ? 6 : 0;
+    }
+
     private static string? FindLauncher()
     {
         var dir = AppContext.BaseDirectory;
@@ -296,6 +373,10 @@ internal static class Program
           netbackup [--dest ordner]                        Nur Netzwerk-Treiber sichern (Notfallpaket)
           verify-backup ordner                            Integrität einer Treibersicherung prüfen (Prüfsummen)
           restore  --backup ordner [--network] [--yes]     Passende Treiber aus einer Sicherung installieren (benötigt Admin)
+          health   [--offline] [--html datei]              PC Health Check: Geräte, Treiber, Systemzustand, Lösungsvorschläge
+          list-backups                                     Vorhandene Treibersicherungen suchen und Integrität prüfen
+          export-drivers --from ordner --out archiv.zip    Treiberpakete als portables Archiv (mit Prüfsummen) exportieren
+          import-drivers --archive archiv.zip [--into ord] Treiberpakete aus einem Archiv prüfen und importieren
           verify   treiber.inf                            Signatur und Integrität eines Treiberpakets prüfen
           inf      treiber.inf                            Unterstützte Hardware-IDs eines Pakets für dieses Windows anzeigen
         """);

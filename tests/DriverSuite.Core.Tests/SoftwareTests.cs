@@ -49,6 +49,43 @@ public class SoftwareTests
         Assert.Null(rows[1].Available);
     }
 
+    // Echte Ausgabe eines deutschen winget 1.30: Kopfzeile mit "ID" (Großbuchstaben),
+    // davor Reste der Fortschrittsanzeige, die per '\r' überschrieben werden, am Ende eine Summenzeile.
+    private const string GermanUpgradeOutput =
+        "   - \r   \\ \r" +
+        "Name                                       ID                                     Version        Verfügbar       Quelle\r\n" +
+        "-----------------------------------------------------------------------------------------------------------------------\r\n" +
+        "AOMEI Backupper                            AOMEI.Backupper.Standard               8.2.0          8.5.1           winget\r\n" +
+        "WinRAR 7.20 (64-Bit)                       RARLab.WinRAR                          7.20.0         7.23.0          winget\r\n" +
+        "2 Aktualisierungen verfügbar.\r\n";
+
+    [Fact]
+    public void ParsesGermanUpgradeTableWithUppercaseIdAndProgressResidue()
+    {
+        var updates = WingetParser.ParseUpgrades(GermanUpgradeOutput);
+        Assert.Equal(2, updates.Count);
+        Assert.Equal("AOMEI.Backupper.Standard", updates[0].Id);
+        Assert.Equal("8.2.0", updates[0].CurrentVersion);
+        Assert.Equal("8.5.1", updates[0].AvailableVersion);
+        Assert.Equal("winget", updates[0].WingetSource);
+        Assert.Equal("RARLab.WinRAR", updates[1].Id);
+        Assert.Equal("WinRAR 7.20 (64-Bit)", updates[1].Name);
+    }
+
+    [Fact]
+    public void ParsesGermanListTable()
+    {
+        const string output =
+            "Name              ID                 Version      Quelle\r\n" +
+            "--------------------------------------------------------\r\n" +
+            "Mozilla Firefox   Mozilla.Firefox    120.0        winget\r\n";
+        var rows = WingetParser.Parse(output);
+        Assert.Single(rows);
+        Assert.Equal("Mozilla.Firefox", rows[0].Id);
+        Assert.Equal("winget", rows[0].Source);
+        Assert.Null(rows[0].Available);
+    }
+
     [Fact]
     public void EmptyOrGarbageOutputYieldsNoRows()
     {

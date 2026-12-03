@@ -18,7 +18,7 @@ using Microsoft.Win32;
 
 namespace DriverSuite.App.ViewModels;
 
-public enum Page { Dashboard, Hardware, Drivers, Reinstall, UsbRestore, Progress, History, Logs, Settings }
+public enum Page { Dashboard, Hardware, Drivers, Health, Reinstall, UsbRestore, Progress, History, Logs, Settings }
 
 public enum DriverFilter { All, NeedsAction, Missing, Faulty, Outdated, Updates, Uncertain }
 
@@ -40,6 +40,7 @@ public sealed partial class MainViewModel : ObservableObject
         HardwareView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DeviceRowViewModel.Category)));
         HardwareView.SortDescriptions.Add(new SortDescription(nameof(DeviceRowViewModel.CategoryKind), ListSortDirection.Ascending));
         Reinstall = new ReinstallViewModel(service);
+        Health = new HealthViewModel(service);
         _service.Log.EntryWritten += e => Application.Current?.Dispatcher.BeginInvoke(() =>
         {
             LogEntries.Insert(0, e);
@@ -52,12 +53,14 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     public ReinstallViewModel Reinstall { get; }
+    public HealthViewModel Health { get; }
 
     public IReadOnlyList<NavEntry> Navigation { get; } =
     [
         new(Page.Dashboard, "Dashboard", ""),
         new(Page.Hardware, "Hardwareübersicht", ""),
         new(Page.Drivers, "Treiberverwaltung", ""),
+        new(Page.Health, "PC Health Check", ""),
         new(Page.Progress, "Installationsfortschritt", ""),
         new(Page.History, "Updatehistorie", ""),
         new(Page.Logs, "Protokolle", ""),
@@ -304,6 +307,7 @@ public sealed partial class MainViewModel : ObservableObject
     // ---------- Einstellungen ----------
     public IReadOnlyList<InstallMode> InstallModes { get; } = Enum.GetValues<InstallMode>();
     [ObservableProperty] private InstallMode _settingInstallMode;
+    [ObservableProperty] private bool _settingOfflineMode;
     [ObservableProperty] private bool _settingUseWindowsUpdate;
     [ObservableProperty] private bool _settingUseCatalog;
     [ObservableProperty] private bool _settingUseLocal;
@@ -318,6 +322,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var s = _service.Settings;
         SettingInstallMode = s.InstallMode;
+        SettingOfflineMode = s.OfflineMode;
         SettingUseWindowsUpdate = s.UseWindowsUpdate;
         SettingUseCatalog = s.UseMicrosoftUpdateCatalog;
         SettingUseLocal = s.UseLocalRepositories;
@@ -334,6 +339,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var s = _service.Settings;
         s.InstallMode = SettingInstallMode;
+        s.OfflineMode = SettingOfflineMode;
         s.UseWindowsUpdate = SettingUseWindowsUpdate;
         s.UseMicrosoftUpdateCatalog = SettingUseCatalog;
         s.UseLocalRepositories = SettingUseLocal;

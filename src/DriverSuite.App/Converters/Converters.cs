@@ -12,6 +12,12 @@ public sealed class InverseBoolToVisibilityConverter : IValueConverter
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
+public sealed class InverseBoolConverter : IValueConverter
+{
+    public object Convert(object value, Type t, object p, CultureInfo c) => value is not true;
+    public object ConvertBack(object value, Type t, object p, CultureInfo c) => value is not true;
+}
+
 public sealed class NullToVisibilityConverter : IValueConverter
 {
     public object Convert(object? value, Type t, object p, CultureInfo c) =>

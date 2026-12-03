@@ -78,8 +78,8 @@ public sealed class DriverUpdateService : IDisposable
     public IReadOnlyList<IDriverSource> BuildSources()
     {
         var list = new List<IDriverSource>();
-        if (Settings.UseWindowsUpdate) list.Add(new WindowsUpdateDriverSource());
-        if (Settings.UseMicrosoftUpdateCatalog) list.Add(new MicrosoftUpdateCatalogSource(_http, Settings.MaxCatalogQueries));
+        if (Settings.EffectiveUseWindowsUpdate) list.Add(new WindowsUpdateDriverSource());
+        if (Settings.EffectiveUseMicrosoftUpdateCatalog) list.Add(new MicrosoftUpdateCatalogSource(_http, Settings.MaxCatalogQueries));
         if (Settings.UseLocalRepositories)
             foreach (var f in Settings.LocalRepositoryFolders.Where(Directory.Exists))
                 list.Add(new LocalRepositorySource(f));
@@ -281,6 +281,30 @@ public sealed class DriverUpdateService : IDisposable
         };
         var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Programmpfad unbekannt.");
         return Elevation.RecoveryElevation.RunAsync(job, _paths.Jobs, exe, _log, progress, ct);
+    }
+
+    /// <summary>Durchsucht die verfügbaren Laufwerke nach Treibersicherungen und prüft ihre Integrität.</summary>
+    public Task<IReadOnlyList<Core.Backup.BackupEntry>> ScanBackupsAsync(IProgress<string>? progress, CancellationToken ct)
+    {
+        var roots = new List<string>();
+        try { roots.AddRange(Core.Backup.RemovableDrives.WritableDrives().Select(d => d.DriveRoot)); } catch { }
+        roots.Add(_paths.Backups);
+        if (Settings.BackupFolder is { Length: > 0 } bf) roots.Add(bf);
+        return Core.Backup.BackupInventory.ScanAsync(roots.Distinct(StringComparer.OrdinalIgnoreCase), progress, ct);
+    }
+
+    /// <summary>
+    /// Führt den PC Health Check aus: bewertet die übergebenen Geräteanalysen zusammen mit dem Windows-Systemzustand
+    /// und den gefundenen Sicherungen. Funktioniert auch offline.
+    /// </summary>
+    public async Task<Core.Health.HealthReport> HealthCheckAsync(IReadOnlyList<DeviceAnalysis> analyses, IProgress<string>? progress, CancellationToken ct)
+    {
+        progress?.Report("Erfasse Systemzustand …");
+        var state = Platform.SystemStateCollector.Collect();
+        progress?.Report("Suche vorhandene Sicherungen …");
+        var backups = await ScanBackupsAsync(progress, ct);
+        var availability = Core.Backup.BackupInventory.Summarize(backups);
+        return Core.Health.HealthCheck.Evaluate(analyses, state, availability, Settings.OfflineMode);
     }
 
     public void Dispose() => _http.Dispose();

@@ -12,7 +12,7 @@ Hardware abgenommen werden (siehe `docs/TESTANLEITUNG_PHASE1.md` … `PHASE5.md`
 | Bereich | Inhalt |
 |---|---|
 | Hardwareerkennung | SetupAPI/WMI: alle Geräteklassen, Hardware-/kompatible IDs, Problemcodes, PC-/BIOS-/Windows-Daten |
-| Treiberverwaltung | Quellen Windows Update, Microsoft Update-Katalog, lokale Archive; Signatur-/Integritätsprüfung; Installation über pnputil/WUA mit Sicherung und Wiederherstellungspunkt |
+| Treiberverwaltung | Quellen Windows Update, Microsoft Update-Katalog, offizielle Herstellerkataloge (Dell), lokale Archive; Signatur-/Integritätsprüfung; Installation über pnputil/WUA mit Sicherung und Wiederherstellungspunkt |
 | Neuinstallations-Assistent | Vollsicherung + Netzwerk-Notfallpaket mit SHA-256-Prüfsummen und HTML-Bericht |
 | USB-Wiederherstellung | Eigenständiger `Wiederherstellung_Starten.exe`, Abgleich mit aktueller Hardware, Netzwerk zuerst |
 | PC Health Check | Geräte-, Treiber- und Systemzustand mit verständlichen Lösungsvorschlägen; Offline-fähig |
@@ -49,5 +49,6 @@ Das WiX-Toolset unterstützt nur Windows; die Installer-Quelle liegt in `install
 
 - `docs/BEDIENUNGSANLEITUNG.md` – Bedienungsanleitung für Anwender
 - `docs/ARCHITEKTUR.md` – Aufbau, Technologieentscheidungen, Sicherheitsregeln
+- `docs/HERSTELLERQUELLEN.md` – offizielle Herstellerquellen: Stand der Anbindung (ehrlich)
 - `docs/TESTANLEITUNG_PHASE1.md` … `PHASE5.md` – Abnahme auf echter Hardware
 - `docs/OFFENE_PUNKTE.md` – bekannte Grenzen und offene Punkte

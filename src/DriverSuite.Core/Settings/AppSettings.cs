@@ -32,6 +32,8 @@ public sealed class AppSettings
     public bool OfflineMode { get; set; }
     public bool UseWindowsUpdate { get; set; } = true;
     public bool UseMicrosoftUpdateCatalog { get; set; } = true;
+    /// <summary>Offizielle Hersteller-/OEM-Kataloge (z. B. Dell Command Update) als Treiberquelle verwenden.</summary>
+    public bool UseVendorCatalogs { get; set; } = true;
     public bool UseLocalRepositories { get; set; } = true;
     public List<string> LocalRepositoryFolders { get; set; } = [];
     public bool BackupDriverBeforeUpdate { get; set; } = true;
@@ -46,6 +48,7 @@ public sealed class AppSettings
     /// <summary>Effektive Nutzung der Online-Quellen – im Offline-Modus immer false.</summary>
     [JsonIgnore] public bool EffectiveUseWindowsUpdate => !OfflineMode && UseWindowsUpdate;
     [JsonIgnore] public bool EffectiveUseMicrosoftUpdateCatalog => !OfflineMode && UseMicrosoftUpdateCatalog;
+    [JsonIgnore] public bool EffectiveUseVendorCatalogs => !OfflineMode && UseVendorCatalogs;
 
     private static readonly JsonSerializerOptions Options = new()
     {

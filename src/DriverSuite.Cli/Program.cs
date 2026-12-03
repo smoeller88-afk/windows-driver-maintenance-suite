@@ -75,6 +75,7 @@ internal static class Program
                 "software" => await SoftwareAsync(service, args, cts.Token),
                 "update-software" => await UpdateSoftwareAsync(service, args, cts.Token),
                 "winupdate" => await WinUpdateAsync(service, args, cts.Token),
+                "vendor-status" => VendorStatus(),
                 "verify" => Verify(args),
                 "inf" => ShowInf(args),
                 _ => Unknown(args[0]),
@@ -240,6 +241,25 @@ internal static class Program
         var html = Values(args, "--html").FirstOrDefault();
         if (html is not null) { await File.WriteAllTextAsync(html, HealthReportHtml.Build(report), ct); Console.WriteLine("\nBericht: " + Path.GetFullPath(html)); }
         return report.Overall == ProblemSeverity.Error ? 3 : 0;
+    }
+
+    private static int VendorStatus()
+    {
+        Console.WriteLine("Offizielle Herstellerquellen – Stand der Anbindung:\n");
+        foreach (var s in DriverSuite.Core.Sources.Vendor.VendorSupportInfo.Statuses)
+        {
+            var tag = s.Connection switch
+            {
+                DriverSuite.Core.Sources.Vendor.VendorConnection.OfficialCatalog => "[KATALOG]",
+                DriverSuite.Core.Sources.Vendor.VendorConnection.SupportPageOnly => "[SUPPORT] ",
+                _ => "[—]       ",
+            };
+            Console.WriteLine($"{tag} {s.Vendor}");
+            Console.WriteLine($"           {s.Note}");
+            if (s.SupportUrl is not null) Console.WriteLine($"           {s.SupportUrl}");
+        }
+        Console.WriteLine("\nDetails: docs/HERSTELLERQUELLEN.md");
+        return 0;
     }
 
     private static async Task<int> ListBackupsAsync(DriverUpdateService service, CancellationToken ct)
@@ -456,6 +476,7 @@ internal static class Program
           verify-backup ordner                            Integrität einer Treibersicherung prüfen (Prüfsummen)
           restore  --backup ordner [--network] [--yes]     Passende Treiber aus einer Sicherung installieren (benötigt Admin)
           health   [--offline] [--html datei]              PC Health Check: Geräte, Treiber, Systemzustand, Lösungsvorschläge
+          vendor-status                                    Offizielle Herstellerquellen: Stand der Anbindung anzeigen
           list-backups                                     Vorhandene Treibersicherungen suchen und Integrität prüfen
           export-drivers --from ordner --out archiv.zip    Treiberpakete als portables Archiv (mit Prüfsummen) exportieren
           import-drivers --archive archiv.zip [--into ord] Treiberpakete aus einem Archiv prüfen und importieren

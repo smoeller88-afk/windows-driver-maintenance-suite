@@ -43,9 +43,32 @@ public sealed class AppSettings
     public string? BackupFolder { get; set; }
     public int MaxCatalogQueries { get; set; } = 80;
 
+    // ---------- Lokale KI-Erklärungen (Ollama), optional ----------
+    /// <summary>KI-gestützte Erklärungen über ein lokales Ollama-Modell (Standard: aus).</summary>
+    public bool UseLocalAi { get; set; }
+    /// <summary>Lokaler Ollama-Endpunkt.</summary>
+    public string AiEndpoint { get; set; } = "http://localhost:11434";
+    /// <summary>Modellname in Ollama (z. B. llama3.1, qwen2.5-coder).</summary>
+    public string AiModel { get; set; } = "llama3.1";
+    /// <summary>Zeitlimit je KI-Anfrage in Sekunden.</summary>
+    public int AiTimeoutSeconds { get; set; } = 30;
+    /// <summary>Ausdrücklich einen Nicht-Loopback-Endpunkt erlauben (Standard: nur lokal, keine Datenübertragung nach außen).</summary>
+    public bool AllowNonLocalAiEndpoint { get; set; }
+
     /// <summary>Effektive Nutzung der Online-Quellen – im Offline-Modus immer false.</summary>
     [JsonIgnore] public bool EffectiveUseWindowsUpdate => !OfflineMode && UseWindowsUpdate;
     [JsonIgnore] public bool EffectiveUseMicrosoftUpdateCatalog => !OfflineMode && UseMicrosoftUpdateCatalog;
+
+    /// <summary>Baut die KI-Optionen aus den Einstellungen. Lokal, auch im Offline-Modus nutzbar.</summary>
+    [JsonIgnore]
+    public DriverSuite.Core.AI.LlmOptions AiOptions => new()
+    {
+        Enabled = UseLocalAi,
+        Endpoint = AiEndpoint,
+        Model = AiModel,
+        TimeoutSeconds = AiTimeoutSeconds,
+        AllowNonLocalEndpoint = AllowNonLocalAiEndpoint,
+    };
 
     private static readonly JsonSerializerOptions Options = new()
     {

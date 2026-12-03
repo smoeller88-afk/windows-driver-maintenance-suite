@@ -344,5 +344,35 @@ public sealed class DriverUpdateService : IDisposable
         return await Wu.InstallAsync(plan.ToInstall, progress, ct);
     }
 
+    // ---------- Lokale KI-Erklärungen (Ollama), optional ----------
+    /// <summary>Erzeugt einen Ollama-Client aus den Einstellungen oder null (abgeschaltet/ungültig).</summary>
+    private Core.AI.OllamaClient? TryCreateOllama(out string? error)
+    {
+        error = null;
+        if (!Settings.UseLocalAi) return null;
+        try { return new Core.AI.OllamaClient(_http, Settings.AiOptions); }
+        catch (Exception ex) { error = ex.Message; return null; }
+    }
+
+    /// <summary>Prüft, ob die lokalen KI-Erklärungen verfügbar sind. Für die Statusanzeige.</summary>
+    public async Task<(Core.AI.LlmAvailability State, string? Detail)> CheckAiAsync(CancellationToken ct)
+    {
+        if (!Settings.UseLocalAi) return (Core.AI.LlmAvailability.Disabled, null);
+        var client = TryCreateOllama(out var err);
+        if (client is null) return (Core.AI.LlmAvailability.Unavailable, err);
+        return await client.IsAvailableAsync(ct).ConfigureAwait(false)
+            ? (Core.AI.LlmAvailability.Available, null)
+            : (Core.AI.LlmAvailability.Unavailable, $"Ollama ist unter {Settings.AiEndpoint} nicht erreichbar.");
+    }
+
+    /// <summary>Advisor für verständliche Erklärungen. Fällt ohne lokales Modell nahtlos auf die festen Texte zurück.</summary>
+    public Core.AI.LlmAdvisor CreateAdvisor() => new(TryCreateOllama(out _));
+
+    public Task<Core.AI.AdviceResult> ExplainFindingAsync(Core.Health.HealthFinding finding, CancellationToken ct) =>
+        CreateAdvisor().ExplainFindingAsync(finding, ct);
+
+    public Task<Core.AI.AdviceResult> ExplainDeviceAsync(DeviceAnalysis analysis, CancellationToken ct) =>
+        CreateAdvisor().ExplainDeviceAsync(analysis, ct);
+
     public void Dispose() => _http.Dispose();
 }

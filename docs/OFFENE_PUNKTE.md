@@ -22,6 +22,16 @@
 - Der Microsoft Update-Katalog war aus der Entwicklungsumgebung nicht erreichbar; der Parser wurde mit echten, auf einem
   Windows-PC abgerufenen Antworten getestet.
 
+## KI-Erklärungen (lokal, Ollama)
+- Optionales, standardmäßig abgeschaltetes Modul. Nutzt ein lokales Ollama-Modell über die HTTP-API
+  (`/api/tags`, `/api/generate`) – standardmäßig nur Loopback-Endpunkte (localhost/127.0.0.1/::1), damit keine
+  Daten den Rechner verlassen. Rein beschreibend: das Modell formuliert nur Texte und trifft keine Installations-
+  oder Systementscheidungen; die Treiberauswahl/-installation bleibt vollständig bei der deterministischen Logik.
+- Fallback ist abgesichert und per Unit-Test geprüft: ohne erreichbares Modell (nicht installiert, Zeitüberschreitung,
+  Fehler) werden nahtlos die festen regelbasierten Texte verwendet. Der Fallback wurde auf Linux getestet; die
+  tatsächliche Textqualität eines konkreten Modells hängt vom installierten Modell ab und ist auf echter Hardware
+  zu beurteilen (lokale Modelle sind schwächer als Cloud-Modelle).
+
 ## Funktional offen
 - **Herstellerkataloge** (Dell Command Update-Katalog, HP SoftPaq/HPIA, Lenovo-Kataloge, Intel/AMD/NVIDIA): noch nicht angebunden.
   Diese Hersteller verteilen Treiber in EXE-Installern mit eigenen Silent-Parametern; sie werden in einer späteren Phase

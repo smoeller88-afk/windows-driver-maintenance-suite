@@ -13,9 +13,9 @@ public static class ProcessRunner
     public static string SystemTool(string exe) =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), exe);
 
-    public static async Task<ProcessResult> RunAsync(string fileName, IEnumerable<string> args, TimeSpan timeout, CancellationToken ct)
+    public static async Task<ProcessResult> RunAsync(string fileName, IEnumerable<string> args, TimeSpan timeout, CancellationToken ct, Encoding? encoding = null)
     {
-        var oem = Encoding.GetEncoding(global::System.Globalization.CultureInfo.CurrentCulture.TextInfo.OEMCodePage);
+        var oem = encoding ?? Encoding.GetEncoding(global::System.Globalization.CultureInfo.CurrentCulture.TextInfo.OEMCodePage);
         var psi = new ProcessStartInfo(fileName)
         {
             UseShellExecute = false,

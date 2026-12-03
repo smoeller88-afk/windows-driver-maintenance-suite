@@ -67,7 +67,21 @@ Alle Installationen und Ereignisse werden protokolliert (Text und JSON) und sind
 
 ### Einstellungen
 Design, Installationsmodus, **Offline-Modus**, Treiberquellen, Sicherung vor Updates, Wiederherstellungspunkt
-und lokale Treiberarchive.
+und lokale Treiberarchive. Außerdem die optionalen **KI-Erklärungen** (siehe unten).
+
+### KI-Erklärungen (lokal, optional)
+Die Funktion „KI-Erklärungen" ist optional und standardmäßig ausgeschaltet. Ist sie eingeschaltet, formuliert ein
+**lokales Ollama-Modell** die Erklärungen und Lösungsvorschläge (vor allem im PC Health Check und in der
+Treiberanalyse) in verständlicher Sprache. Sie arbeitet **strikt lokal**: es werden keine Daten an die Cloud oder
+nach außen gesendet, und sie funktioniert auch im Offline-Modus. Das Modell ist **rein beschreibend** – es trifft
+keine Installations- oder Systementscheidungen; die Treiberauswahl bleibt vollständig bei der festen, geprüften Logik.
+
+Voraussetzung ist ein lokal installiertes [Ollama](https://ollama.com) mit einem geladenen Modell (z. B.
+`ollama pull llama3.1`). In den Einstellungen lassen sich Endpunkt (Standard `http://localhost:11434`, nur lokale
+Adressen) und Modellname anpassen und die Verfügbarkeit prüfen. Ist Ollama nicht installiert oder nicht erreichbar,
+verwendet die Software **nahtlos die bisherigen festen Erklärtexte** und zeigt den Status
+„KI-Erklärungen: lokal verfügbar / nicht verfügbar". In der Kommandozeile: `DriverSuite.Cli.exe ai-status` sowie
+`DriverSuite.Cli.exe health --ai`.
 
 ## Kommandozeile (DriverSuite.Cli.exe)
 

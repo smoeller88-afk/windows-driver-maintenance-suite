@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DriverSuite.Core.AI;
 using DriverSuite.Core.Analysis;
 using DriverSuite.Core.History;
 using DriverSuite.Core.Install;
@@ -332,6 +333,12 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string? _selectedRepository;
     [ObservableProperty] private string _settingsInfo = "";
 
+    // KI-Erklärungen (lokal, Ollama)
+    [ObservableProperty] private bool _settingUseLocalAi;
+    [ObservableProperty] private string _settingAiEndpoint = "http://localhost:11434";
+    [ObservableProperty] private string _settingAiModel = "llama3.1";
+    [ObservableProperty] private string _aiStatusText = "KI-Erklärungen: nicht geprüft";
+
     private void LoadSettingsIntoProperties()
     {
         var s = _service.Settings;
@@ -344,6 +351,10 @@ public sealed partial class MainViewModel : ObservableObject
         SettingBackupBeforeUpdate = s.BackupDriverBeforeUpdate;
         SettingRestorePoint = s.CreateRestorePointBeforeInstall;
         SettingAutoScan = s.AutoScanOnStart;
+        SettingUseLocalAi = s.UseLocalAi;
+        SettingAiEndpoint = s.AiEndpoint;
+        SettingAiModel = s.AiModel;
+        AiStatusText = s.UseLocalAi ? "KI-Erklärungen: eingeschaltet (noch nicht geprüft)" : "KI-Erklärungen: ausgeschaltet – es werden feste Texte verwendet.";
         SettingRepositories.Clear();
         foreach (var r in s.LocalRepositoryFolders) SettingRepositories.Add(r);
         SettingsInfo = $"Datenordner: {_service.Paths.DataRoot}{(_service.Paths.IsPortable ? " (portabler Modus)" : "")}";
@@ -362,6 +373,9 @@ public sealed partial class MainViewModel : ObservableObject
         s.BackupDriverBeforeUpdate = SettingBackupBeforeUpdate;
         s.CreateRestorePointBeforeInstall = SettingRestorePoint;
         s.AutoScanOnStart = SettingAutoScan;
+        s.UseLocalAi = SettingUseLocalAi;
+        s.AiEndpoint = string.IsNullOrWhiteSpace(SettingAiEndpoint) ? "http://localhost:11434" : SettingAiEndpoint.Trim();
+        s.AiModel = string.IsNullOrWhiteSpace(SettingAiModel) ? "llama3.1" : SettingAiModel.Trim();
         s.LocalRepositoryFolders = SettingRepositories.ToList();
         try
         {
@@ -387,6 +401,30 @@ public sealed partial class MainViewModel : ObservableObject
     private void RemoveRepository()
     {
         if (SelectedRepository is not null) SettingRepositories.Remove(SelectedRepository);
+    }
+
+    [RelayCommand]
+    private async Task CheckAiAsync()
+    {
+        // Prüft gegen die aktuell eingetragenen (noch nicht gespeicherten) Werte.
+        var probe = new DriverUpdateService(_service.Paths, new AppSettings
+        {
+            UseLocalAi = true,
+            AiEndpoint = string.IsNullOrWhiteSpace(SettingAiEndpoint) ? "http://localhost:11434" : SettingAiEndpoint.Trim(),
+            AiModel = SettingAiModel,
+        }, _service.Log);
+        try
+        {
+            AiStatusText = "KI-Erklärungen: wird geprüft …";
+            var (state, detail) = await probe.CheckAiAsync(CancellationToken.None);
+            AiStatusText = state switch
+            {
+                LlmAvailability.Available => $"KI-Erklärungen: lokal verfügbar ({SettingAiModel}).",
+                LlmAvailability.Disabled => "KI-Erklärungen: ausgeschaltet – es werden feste Texte verwendet.",
+                _ => "KI-Erklärungen: nicht verfügbar – es werden feste Texte verwendet." + (detail is null ? "" : " (" + detail + ")"),
+            };
+        }
+        finally { probe.Dispose(); }
     }
 
     // ---------- Hilfen ----------

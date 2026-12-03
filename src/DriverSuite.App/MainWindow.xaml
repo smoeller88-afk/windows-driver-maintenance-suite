@@ -538,6 +538,22 @@
                             <CheckBox Content="Beim Programmstart automatisch nach Treibern suchen" IsChecked="{Binding SettingAutoScan}" Margin="0,0,0,6"/>
                         </StackPanel>
                     </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="KI-Erklärungen (lokal, optional)" Style="{StaticResource SectionTitle}"/>
+                            <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource TextSecondary}"
+                                       Text="Formuliert Erklärungen und Lösungsvorschläge (PC Health Check, Treiberanalyse) mit einem lokalen Ollama-Modell. Strikt lokal – es werden keine Daten nach außen gesendet; funktioniert auch offline. Das Modell erklärt nur und trifft keine Installations- oder Systementscheidungen. Ist Ollama nicht erreichbar, werden nahtlos die festen Texte verwendet."/>
+                            <CheckBox Content="KI-Erklärungen über lokales Ollama-Modell verwenden" IsChecked="{Binding SettingUseLocalAi}" Margin="0,0,0,8"/>
+                            <TextBlock Text="Endpunkt (nur lokal, z. B. http://localhost:11434)"/>
+                            <TextBox Text="{Binding SettingAiEndpoint}" Width="320" HorizontalAlignment="Left" Margin="0,2,0,8" IsEnabled="{Binding SettingUseLocalAi}"/>
+                            <TextBlock Text="Modell (muss in Ollama vorhanden sein, z. B. llama3.1, qwen2.5-coder)"/>
+                            <TextBox Text="{Binding SettingAiModel}" Width="320" HorizontalAlignment="Left" Margin="0,2,0,8" IsEnabled="{Binding SettingUseLocalAi}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <Button Content="Verfügbarkeit prüfen" Command="{Binding CheckAiCommand}" IsEnabled="{Binding SettingUseLocalAi}"/>
+                                <TextBlock Text="{Binding AiStatusText}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
                     <Button Style="{StaticResource AccentButton}" Content="Einstellungen speichern" Command="{Binding SaveSettingsCommand}" HorizontalAlignment="Left"/>
                 </StackPanel>
             </ScrollViewer>

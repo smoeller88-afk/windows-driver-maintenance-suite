@@ -75,6 +75,7 @@ internal static class Program
                 "software" => await SoftwareAsync(service, args, cts.Token),
                 "update-software" => await UpdateSoftwareAsync(service, args, cts.Token),
                 "winupdate" => await WinUpdateAsync(service, args, cts.Token),
+                "ai-status" => await AiStatusAsync(service, cts.Token),
                 "verify" => Verify(args),
                 "inf" => ShowInf(args),
                 _ => Unknown(args[0]),
@@ -229,17 +230,49 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine(report.Headline);
         Console.WriteLine($"Probleme: {report.CountOf(ProblemSeverity.Error)}  Hinweise: {report.CountOf(ProblemSeverity.Warning)}  Infos: {report.CountOf(ProblemSeverity.Info)}");
+
+        var useAi = Has(args, "--ai");
+        DriverSuite.Core.AI.LlmAdvisor? advisor = null;
+        if (useAi)
+        {
+            var (state, detail) = await service.CheckAiAsync(ct);
+            Console.WriteLine($"KI-Erklärungen: {(state == DriverSuite.Core.AI.LlmAvailability.Available ? "lokal verfügbar (" + service.Settings.AiModel + ")" : state == DriverSuite.Core.AI.LlmAvailability.Disabled ? "abgeschaltet" : "nicht verfügbar" + (detail is null ? "" : " – " + detail))}");
+            if (state == DriverSuite.Core.AI.LlmAvailability.Available) advisor = service.CreateAdvisor();
+        }
+
         foreach (var f in report.Findings)
         {
             var tag = f.Severity switch { ProblemSeverity.Error => "[PROBLEM]", ProblemSeverity.Warning => "[HINWEIS]", _ => "[INFO]" };
             Console.WriteLine($"\n{tag} {f.Title}");
-            Console.WriteLine($"  {f.Description}");
-            foreach (var s in f.Suggestions) Console.WriteLine($"   → {s}");
+            if (advisor is not null)
+            {
+                var advice = await advisor.ExplainFindingAsync(f, ct);
+                Console.WriteLine($"  {advice.Text}{(advice.FromAi ? "  [KI]" : "")}");
+            }
+            else
+            {
+                Console.WriteLine($"  {f.Description}");
+                foreach (var s in f.Suggestions) Console.WriteLine($"   → {s}");
+            }
         }
 
         var html = Values(args, "--html").FirstOrDefault();
         if (html is not null) { await File.WriteAllTextAsync(html, HealthReportHtml.Build(report), ct); Console.WriteLine("\nBericht: " + Path.GetFullPath(html)); }
         return report.Overall == ProblemSeverity.Error ? 3 : 0;
+    }
+
+    private static async Task<int> AiStatusAsync(DriverUpdateService service, CancellationToken ct)
+    {
+        Console.WriteLine($"KI-Erklärungen in den Einstellungen: {(service.Settings.UseLocalAi ? "eingeschaltet" : "ausgeschaltet")}");
+        Console.WriteLine($"Endpunkt: {service.Settings.AiEndpoint}   Modell: {service.Settings.AiModel}");
+        var (state, detail) = await service.CheckAiAsync(ct);
+        Console.WriteLine(state switch
+        {
+            DriverSuite.Core.AI.LlmAvailability.Available => "Status: lokal verfügbar – KI-Erklärungen werden genutzt.",
+            DriverSuite.Core.AI.LlmAvailability.Disabled => "Status: abgeschaltet – es werden die festen, regelbasierten Texte verwendet.",
+            _ => "Status: nicht verfügbar – es werden die festen, regelbasierten Texte verwendet." + (detail is null ? "" : " (" + detail + ")"),
+        });
+        return 0;
     }
 
     private static async Task<int> ListBackupsAsync(DriverUpdateService service, CancellationToken ct)
@@ -455,7 +488,8 @@ internal static class Program
           netbackup [--dest ordner]                        Nur Netzwerk-Treiber sichern (Notfallpaket)
           verify-backup ordner                            Integrität einer Treibersicherung prüfen (Prüfsummen)
           restore  --backup ordner [--network] [--yes]     Passende Treiber aus einer Sicherung installieren (benötigt Admin)
-          health   [--offline] [--html datei]              PC Health Check: Geräte, Treiber, Systemzustand, Lösungsvorschläge
+          health   [--offline] [--html datei] [--ai]        PC Health Check: Geräte, Treiber, Systemzustand, Lösungsvorschläge (--ai: lokale KI-Erklärungen, Fallback auf feste Texte)
+          ai-status                                        Verfügbarkeit der lokalen KI-Erklärungen (Ollama) anzeigen
           list-backups                                     Vorhandene Treibersicherungen suchen und Integrität prüfen
           export-drivers --from ordner --out archiv.zip    Treiberpakete als portables Archiv (mit Prüfsummen) exportieren
           import-drivers --archive archiv.zip [--into ord] Treiberpakete aus einem Archiv prüfen und importieren

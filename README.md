@@ -19,6 +19,7 @@ Hardware abgenommen werden (siehe `docs/TESTANLEITUNG_PHASE1.md` … `PHASE5.md`
 | Offline-Modus | Prüfung/Sicherung/Wiederherstellung ohne Internet; Treiberpaket-Import/-Export (geprüftes ZIP) |
 | Softwareverwaltung | Installierte Programme + Updates über winget (einzeln/gesammelt) |
 | Windows-Updates | WUA-Suche/-Installation, Klassifizierung (Sicherheit/Qualität/Funktion/.NET/Defender/optional); Funktionsupdates nur mit Zustimmung |
+| KI-Erklärungen | Optional: verständliche Erklärungen/Lösungsvorschläge über ein lokales Ollama-Modell; strikt lokal, rein beschreibend, nahtlicher Fallback auf feste Texte |
 | Oberfläche | Vollständige Navigation inkl. Downloadübersicht, Fortschritt, Historie, Protokolle, Einstellungen |
 | Designs | Drei umschaltbare Designs: Windows 11, IT-Administrator, Einfach |
 | Kommandozeile | `DriverSuite.Cli.exe` (scan, analyze, install, backup, restore, health, software, winupdate, …) |

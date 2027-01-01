@@ -1,0 +1,31 @@
+name: Prüfung
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruefung-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bauen-und-testen:
+    name: Bauen und testen (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Bauen
+        run: dotnet build DriverSuite.slnx -c Release
+      - name: Testen
+        run: dotnet test tests/DriverSuite.Core.Tests -c Release --no-build

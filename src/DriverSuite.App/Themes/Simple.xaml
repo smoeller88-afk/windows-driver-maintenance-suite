@@ -3,7 +3,10 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
     <FontFamily x:Key="UiFont">Segoe UI</FontFamily>
-    <sys:Double x:Key="BaseFontSize">16</sys:Double>
+    <sys:Double x:Key="BaseFontSize">17</sys:Double>
+    <sys:Double x:Key="TitleFontSize">30</sys:Double>
+    <sys:Double x:Key="SectionFontSize">20</sys:Double>
+    <sys:Double x:Key="NavFontSize">17</sys:Double>
     <CornerRadius x:Key="CardRadius">10</CornerRadius>
 
     <SolidColorBrush x:Key="WindowBg" Color="#F7F9FB"/>

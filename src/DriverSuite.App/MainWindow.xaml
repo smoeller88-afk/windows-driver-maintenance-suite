@@ -6,7 +6,9 @@
         xmlns:vm="clr-namespace:DriverSuite.App.ViewModels"
         mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="DriverSuite – PC-Treiber- und Wartungssoftware" Height="820" Width="1320" MinWidth="980" MinHeight="620"
-        Background="{DynamicResource WindowBg}" WindowStartupLocation="CenterScreen">
+        Background="{DynamicResource WindowBg}" WindowStartupLocation="CenterScreen"
+        FontFamily="{DynamicResource UiFont}" FontSize="{DynamicResource BaseFontSize}"
+        Foreground="{DynamicResource TextPrimary}">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="250"/>

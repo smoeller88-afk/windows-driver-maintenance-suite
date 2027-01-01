@@ -16,7 +16,11 @@ public static class WingetParser
     public static IReadOnlyList<WingetRow> Parse(string output)
     {
         var rows = new List<WingetRow>();
-        var lines = output.Replace("\r\n", "\n").Split('\n');
+        // winget überschreibt Fortschrittsanzeigen mit einzelnem '\r' in derselben Zeile:
+        // sichtbar ist nur der Teil nach dem letzten '\r'.
+        var lines = output.Replace("\r\n", "\n").Split('\n')
+            .Select(l => l[(l.LastIndexOf('\r') + 1)..])
+            .ToArray();
 
         int headerIndex = FindHeader(lines);
         if (headerIndex < 0) return rows;
@@ -77,8 +81,9 @@ public static class WingetParser
         for (int i = 0; i < lines.Length - 1; i++)
         {
             var l = lines[i];
-            if (l.Contains("Name", StringComparison.Ordinal) && l.Contains("Id", StringComparison.Ordinal)
-                && l.Contains("Version", StringComparison.Ordinal) && IsSeparator(lines[i + 1]))
+            // Groß-/Kleinschreibung ignorieren: englisches winget schreibt "Id", deutsches "ID".
+            if (l.Contains("Name", StringComparison.OrdinalIgnoreCase) && l.Contains("Id", StringComparison.OrdinalIgnoreCase)
+                && l.Contains("Version", StringComparison.OrdinalIgnoreCase) && IsSeparator(lines[i + 1]))
                 return i;
         }
         return -1;

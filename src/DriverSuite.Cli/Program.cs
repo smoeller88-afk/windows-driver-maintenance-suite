@@ -16,7 +16,6 @@ using DriverSuite.Core.Sources;
 using DriverSuite.Windows;
 using DriverSuite.Windows.Elevation;
 using DriverSuite.Windows.Platform;
-using DriverSuite.Core.Backup;
 using DriverSuite.Windows.Backup;
 using DriverSuite.Windows.Security;
 
